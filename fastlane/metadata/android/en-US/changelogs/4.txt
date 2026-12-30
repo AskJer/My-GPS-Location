@@ -1,0 +1,7 @@
+Major v2.0.0 feature release:
+• Tappable map tag pins & saved track overlay toggle on main map
+• Live GPS track Pause/Resume, mid-track waypoints/photos & Elevation/Speed charts
+• System-wide Floating Joystick overlay & Android Quick Settings Tile
+• Tap-to-draw custom routes with optional OSRM road snapping & GPX export
+• Offline street map downloads, Dark & Fiord map styles + Auto Dark Map
+• Direct GPX/KML/GeoJSON exports, DMS format, Copy/Share geo: URI & local .ZIP Backup/Restore

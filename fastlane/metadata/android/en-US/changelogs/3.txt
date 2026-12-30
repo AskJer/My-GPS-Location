@@ -1,0 +1,4 @@
+Full EXIF metadata support for embedded photos:
+• Preserves original camera EXIF metadata when importing camera or gallery photos
+• Writes tagged GPS latitude, longitude, altitude, UTC GPS date/time, Software, ImageDescription, and UserComment directly into stored and HTML-embedded JPEGs
+• Photos saved from exported HTML reports in any browser retain readable EXIF data

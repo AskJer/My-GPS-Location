@@ -12,9 +12,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -54,6 +56,8 @@ fun MockControlSheet(
     mockState: MockLocationState,
     config: MockConfig,
     onToggleFavorite: () -> Unit,
+    onCopyCoordinates: () -> Unit,
+    onShareCoordinates: () -> Unit,
     onStartOrUpdateMock: () -> Unit,
     onToggleGpxPauseResume: () -> Unit,
     onStopMock: () -> Unit,
@@ -227,19 +231,49 @@ fun MockControlSheet(
                         )
                     }
 
-                    Text(
-                        text = String.format(
-                            Locale.US,
-                            "%s · Alt %.0fm · Acc %.0fm",
-                            (activeTarget.takeIf { isGpxMode || isJoystickMode } ?: selectedPoint)
-                                .formatCoordinates(5),
-                            config.altitudeMeters,
-                            config.accuracyMeters
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    val displayPoint = activeTarget.takeIf { isGpxMode || isJoystickMode } ?: selectedPoint
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "%s · Alt %.0fm · Acc %.0fm",
+                                displayPoint.format(config.coordinateFormat, 5),
+                                config.altitudeMeters,
+                                config.accuracyMeters
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        IconButton(
+                            onClick = onCopyCoordinates,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ContentCopy,
+                                contentDescription = "Copy coordinates",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onShareCoordinates,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = "Share geo link",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
                 }
 
                 IconButton(onClick = onToggleFavorite) {

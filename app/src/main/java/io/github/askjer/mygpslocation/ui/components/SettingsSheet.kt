@@ -2,6 +2,8 @@ package io.github.askjer.mygpslocation.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,8 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DeveloperMode
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,16 +45,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.askjer.mygpslocation.model.CoordinateFormat
 import io.github.askjer.mygpslocation.model.MapStyleOption
 import io.github.askjer.mygpslocation.model.MockConfig
+import io.github.askjer.mygpslocation.network.AppUserAgent
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSheet(
     config: MockConfig,
@@ -56,10 +65,14 @@ fun SettingsSheet(
     isTestingPhoton: Boolean,
     onSaveConfig: (MockConfig) -> Unit,
     onTestPhotonUrl: (String) -> Unit,
+    onOpenOfflineMaps: () -> Unit,
+    onExportBackupZip: () -> Unit,
+    onRestoreBackupZip: () -> Unit,
     onOpenDeveloperGuide: () -> Unit,
     onOpenLicenses: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uriHandler = LocalUriHandler.current
     var altitudeText by remember(config.altitudeMeters) {
         mutableStateOf(String.format(Locale.US, "%.1f", config.altitudeMeters))
     }
@@ -74,9 +87,12 @@ fun SettingsSheet(
         mutableStateOf(config.mockNetworkProvider)
     }
     var mapStyleId by remember(config.mapStyleId) { mutableStateOf(config.mapStyleId) }
+    var autoDarkMap by remember(config.autoDarkMap) { mutableStateOf(config.autoDarkMap) }
+    var coordFormatId by remember(config.coordinateFormatId) { mutableStateOf(config.coordinateFormatId) }
     var photonUrl by remember(config.photonBaseUrl) { mutableStateOf(config.photonBaseUrl) }
 
     val photonUrlValid = MockConfig.isValidPhotonUrl(photonUrl)
+    @Suppress("DEPRECATION")
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -93,10 +109,123 @@ fun SettingsSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "GPS & Map Settings",
+                text = "GPS, Map & Data Settings",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
+
+            // --- Street Map Style & Dark Theme ---
+            Text(
+                text = "OpenFreeMap Street Style",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                MapStyleOption.entries.forEach { option ->
+                    FilterChip(
+                        selected = mapStyleId == option.id,
+                        onClick = { mapStyleId = option.id },
+                        label = { Text(option.displayName) }
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Auto Dark Map", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "Automatically switch light map styles to Dark when Android Dark Mode is on.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = autoDarkMap, onCheckedChange = { autoDarkMap = it })
+            }
+
+            // --- Coordinate Format ---
+            Text(
+                text = "Coordinate Display Format",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CoordinateFormat.entries.forEach { fmt ->
+                    FilterChip(
+                        selected = coordFormatId == fmt.id,
+                        onClick = { coordFormatId = fmt.id },
+                        label = { Text(fmt.displayName) }
+                    )
+                }
+            }
+
+            // --- Offline Maps & Local ZIP Backup ---
+            HorizontalDivider()
+            Text(
+                text = "Offline Maps & Local Backup",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            OutlinedButton(
+                onClick = {
+                    onDismiss()
+                    onOpenOfflineMaps()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CloudDownload,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Manage Offline Street Maps")
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onExportBackupZip()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Backup,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Backup .ZIP")
+                }
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onRestoreBackupZip()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Restore,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Restore .ZIP")
+                }
+            }
+
+            HorizontalDivider()
 
             // --- Advanced GPS Controls ---
             Text(
@@ -125,6 +254,7 @@ fun SettingsSheet(
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
+                @Suppress("DEPRECATION")
                 Slider(
                     value = accuracy,
                     onValueChange = { accuracy = it },
@@ -143,6 +273,7 @@ fun SettingsSheet(
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
+                @Suppress("DEPRECATION")
                 Slider(
                     value = intervalMs,
                     onValueChange = { intervalMs = it },
@@ -166,15 +297,11 @@ fun SettingsSheet(
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
+                @Suppress("DEPRECATION")
                 Slider(
                     value = jitterRadius,
                     onValueChange = { jitterRadius = if (it < 0.5f) 0f else it },
                     valueRange = 0f..MockConfig.MAX_JITTER_RADIUS_METERS
-                )
-                Text(
-                    text = "Adds small random satellite noise around your chosen coordinates for more natural movement readings.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -189,7 +316,7 @@ fun SettingsSheet(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        text = "Helps apps that read coarse or fused locations use your emulated fix.",
+                        text = "Helps apps reading coarse or fused fixes use your emulated location.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -198,27 +325,6 @@ fun SettingsSheet(
                     checked = mockNetwork,
                     onCheckedChange = { mockNetwork = it }
                 )
-            }
-
-            HorizontalDivider()
-
-            // --- Street Map Style (OpenFreeMap) ---
-            Text(
-                text = "OpenFreeMap Street Style",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                MapStyleOption.entries.forEach { option ->
-                    FilterChip(
-                        selected = mapStyleId == option.id,
-                        onClick = { mapStyleId = option.id },
-                        label = { Text(option.displayName) }
-                    )
-                }
             }
 
             HorizontalDivider()
@@ -238,7 +344,7 @@ fun SettingsSheet(
                         text = if (!photonUrlValid) {
                             "Use a valid https:// server URL (or http://localhost for local dev)."
                         } else {
-                            "Defaults to Komoot's public Photon instance. Swap to your own self-hosted Photon server anytime."
+                            "Defaults to Komoot's public Photon instance. Swap to a self-hosted Photon server anytime."
                         }
                     )
                 },
@@ -282,7 +388,7 @@ fun SettingsSheet(
 
             HorizontalDivider()
 
-            // --- Shortcuts & Licenses ---
+            // --- Shortcuts, Privacy & Licenses ---
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -299,7 +405,7 @@ fun SettingsSheet(
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text("Dev Setup")
                 }
 
@@ -315,12 +421,30 @@ fun SettingsSheet(
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text("Licenses")
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            TextButton(
+                onClick = {
+                    try {
+                        uriHandler.openUri("${AppUserAgent.REPOSITORY_URL}/blob/main/PRIVACY.md")
+                    } catch (_: Exception) {
+                    }
+                },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.PrivacyTip,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Privacy Policy (Zero Tracking · 100% FOSS)")
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
 
             Button(
                 onClick = {
@@ -337,7 +461,9 @@ fun SettingsSheet(
                         } else {
                             config.photonBaseUrl
                         },
-                        mapStyleId = mapStyleId
+                        mapStyleId = mapStyleId,
+                        autoDarkMap = autoDarkMap,
+                        coordinateFormatId = coordFormatId
                     )
                     onSaveConfig(updated)
                     onDismiss()

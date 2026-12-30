@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.askjer.mygpslocation.model.GeoPoint
 import io.github.askjer.mygpslocation.model.TrackPoint
+import io.github.askjer.mygpslocation.model.TrackWaypoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
@@ -73,6 +74,8 @@ private const val PREVIEW_START_SOURCE_ID = "preview-start-source"
 private const val PREVIEW_START_LAYER_ID = "preview-start-layer"
 private const val PREVIEW_END_SOURCE_ID = "preview-end-source"
 private const val PREVIEW_END_LAYER_ID = "preview-end-layer"
+private const val PREVIEW_WAYPOINTS_SOURCE_ID = "preview-waypoints-source"
+private const val PREVIEW_WAYPOINTS_LAYER_ID = "preview-waypoints-layer"
 
 /**
  * TextureView-backed MapLibre map centered on a single [GeoPoint] at [zoomLevel].
@@ -195,6 +198,7 @@ fun EmbeddedLocationMapPreview(
 @Composable
 fun EmbeddedTrackMapPreview(
     points: List<TrackPoint>,
+    waypoints: List<TrackWaypoint> = emptyList(),
     styleUri: String,
     modifier: Modifier = Modifier
 ) {
@@ -234,7 +238,7 @@ fun EmbeddedTrackMapPreview(
                         fitCameraToTrack(map, points)
 
                         map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
-                            drawTrackLayers(style, points)
+                            drawTrackLayers(style, points, waypoints)
                             fitCameraToTrack(map, points)
                         }
                     }
@@ -333,7 +337,7 @@ private fun fitCameraToTrack(map: MapLibreMap, points: List<TrackPoint>) {
     map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 48))
 }
 
-private fun drawTrackLayers(style: Style, points: List<TrackPoint>) {
+private fun drawTrackLayers(style: Style, points: List<TrackPoint>, waypoints: List<TrackWaypoint>) {
     if (points.isEmpty()) return
     if (points.size >= 2) {
         val linePoints = points.map { Point.fromLngLat(it.longitude, it.latitude) }
@@ -380,6 +384,21 @@ private fun drawTrackLayers(style: Style, points: List<TrackPoint>) {
                 circleColor(AndroidColor.parseColor("#C0392B")),
                 circleRadius(7f),
                 circleStrokeWidth(2.5f),
+                circleStrokeColor(AndroidColor.WHITE)
+            )
+        )
+    }
+
+    if (waypoints.isNotEmpty()) {
+        val wpFeatures = waypoints.map { wp ->
+            Feature.fromGeometry(Point.fromLngLat(wp.point.longitude, wp.point.latitude))
+        }
+        style.addSource(GeoJsonSource(PREVIEW_WAYPOINTS_SOURCE_ID, FeatureCollection.fromFeatures(wpFeatures)))
+        style.addLayer(
+            CircleLayer(PREVIEW_WAYPOINTS_LAYER_ID, PREVIEW_WAYPOINTS_SOURCE_ID).withProperties(
+                circleColor(AndroidColor.parseColor("#7B1FA2")),
+                circleRadius(6.5f),
+                circleStrokeWidth(2.2f),
                 circleStrokeColor(AndroidColor.WHITE)
             )
         )

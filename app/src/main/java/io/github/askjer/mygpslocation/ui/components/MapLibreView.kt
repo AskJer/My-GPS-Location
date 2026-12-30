@@ -1,6 +1,7 @@
 package io.github.askjer.mygpslocation.ui.components
 
 import android.graphics.Color as AndroidColor
+import android.graphics.RectF
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -28,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.askjer.mygpslocation.gpx.GpxRoute
+import io.github.askjer.mygpslocation.map.ViewportBounds
 import io.github.askjer.mygpslocation.model.GeoPoint
 import io.github.askjer.mygpslocation.model.LocationTagRecord
 import io.github.askjer.mygpslocation.model.TrackPoint
@@ -56,11 +58,21 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
+private const val SAVED_TRACK_SOURCE_ID = "saved-track-overlay-source"
+private const val SAVED_TRACK_CASING_ID = "saved-track-overlay-casing"
+private const val SAVED_TRACK_LINE_ID = "saved-track-overlay-line"
+
 private const val GPX_ROUTE_SOURCE_ID = "gpx-route-source"
 private const val GPX_ROUTE_CASING_LAYER_ID = "gpx-route-casing-layer"
 private const val GPX_ROUTE_LINE_LAYER_ID = "gpx-route-line-layer"
 private const val GPX_ENDPOINTS_SOURCE_ID = "gpx-endpoints-source"
 private const val GPX_ENDPOINTS_LAYER_ID = "gpx-endpoints-layer"
+
+private const val DRAWN_ROUTE_LINE_SOURCE_ID = "drawn-route-line-source"
+private const val DRAWN_ROUTE_CASING_LAYER_ID = "drawn-route-casing-layer"
+private const val DRAWN_ROUTE_LINE_LAYER_ID = "drawn-route-line-layer"
+private const val DRAWN_ROUTE_POINTS_SOURCE_ID = "drawn-route-points-source"
+private const val DRAWN_ROUTE_POINTS_LAYER_ID = "drawn-route-points-layer"
 
 private const val LIVE_TRACK_SOURCE_ID = "live-gps-track-source"
 private const val LIVE_TRACK_CASING_LAYER_ID = "live-gps-track-casing-layer"
@@ -77,6 +89,8 @@ private const val ACTIVE_MOCK_SOURCE_ID = "active-mock-location-source"
 private const val ACTIVE_MOCK_HALO_LAYER_ID = "active-mock-location-halo-layer"
 private const val ACTIVE_MOCK_DOT_LAYER_ID = "active-mock-location-dot-layer"
 
+private const val PROP_TAG_ID = "tagId"
+
 @Composable
 fun MapLibreView(
     styleUri: String,
@@ -85,11 +99,15 @@ fun MapLibreView(
     activeMockLocation: GeoPoint?,
     loadedGpxRoute: GpxRoute?,
     liveTrackingPoints: List<TrackPoint>,
+    savedTrackOverlayPoints: List<TrackPoint>,
+    drawnRoutePoints: List<GeoPoint>,
     taggedLocations: List<LocationTagRecord>,
+    isDrawingRoute: Boolean,
     isMocking: Boolean,
     showCenterPin: Boolean,
-    onCameraSettled: (point: GeoPoint, zoom: Double, userGesture: Boolean) -> Unit,
+    onCameraSettled: (point: GeoPoint, zoom: Double, bounds: ViewportBounds?, userGesture: Boolean) -> Unit,
     onMapTapped: (point: GeoPoint) -> Unit,
+    onTagPinTapped: (tagId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -97,10 +115,14 @@ fun MapLibreView(
 
     val currentOnCameraSettled by rememberUpdatedState(onCameraSettled)
     val currentOnMapTapped by rememberUpdatedState(onMapTapped)
+    val currentOnTagPinTapped by rememberUpdatedState(onTagPinTapped)
+    val currentIsDrawingRoute by rememberUpdatedState(isDrawingRoute)
     val currentRealLocation by rememberUpdatedState(realDeviceLocation)
     val currentActiveMock by rememberUpdatedState(activeMockLocation)
     val currentGpxRoute by rememberUpdatedState(loadedGpxRoute)
     val currentLiveTrack by rememberUpdatedState(liveTrackingPoints)
+    val currentSavedTrack by rememberUpdatedState(savedTrackOverlayPoints)
+    val currentDrawnRoute by rememberUpdatedState(drawnRoutePoints)
     val currentTags by rememberUpdatedState(taggedLocations)
 
     val mapView = remember {
@@ -148,7 +170,9 @@ fun MapLibreView(
         loadedStyleUri = styleUri
         map.setStyle(Style.Builder().fromUri(styleUri)) { style ->
             ensureOverlayLayers(style)
+            updateSavedTrackOverlay(style, currentSavedTrack)
             updateGpxRouteOverlay(style, currentGpxRoute)
+            updateDrawnRouteOverlay(style, currentDrawnRoute)
             updateLiveTrackOverlay(style, currentLiveTrack)
             updateTaggedLocationsOverlay(style, currentTags)
             updateGeoJsonPoint(style, REAL_LOCATION_SOURCE_ID, currentRealLocation)
@@ -162,12 +186,16 @@ fun MapLibreView(
         activeMockLocation,
         loadedGpxRoute,
         liveTrackingPoints,
+        savedTrackOverlayPoints,
+        drawnRoutePoints,
         taggedLocations
     ) {
         val style = mapLibreMap?.style ?: return@LaunchedEffect
         if (!style.isFullyLoaded) return@LaunchedEffect
         ensureOverlayLayers(style)
+        updateSavedTrackOverlay(style, savedTrackOverlayPoints)
         updateGpxRouteOverlay(style, loadedGpxRoute)
+        updateDrawnRouteOverlay(style, drawnRoutePoints)
         updateLiveTrackOverlay(style, liveTrackingPoints)
         updateTaggedLocationsOverlay(style, taggedLocations)
         updateGeoJsonPoint(style, REAL_LOCATION_SOURCE_ID, realDeviceLocation)
@@ -211,15 +239,33 @@ fun MapLibreView(
                         map.addOnCameraIdleListener {
                             val center = map.cameraPosition.target ?: return@addOnCameraIdleListener
                             val zoom = map.cameraPosition.zoom
+                            val visibleBounds = try {
+                                val region = map.projection.visibleRegion.latLngBounds
+                                ViewportBounds(
+                                    north = region.latitudeNorth,
+                                    south = region.latitudeSouth,
+                                    east = region.longitudeEast,
+                                    west = region.longitudeWest
+                                )
+                            } catch (_: Exception) {
+                                null
+                            }
                             val point = GeoPoint(center.latitude, center.longitude)
                             if (point.isValid()) {
                                 val wasGesture = lastMoveReasonWasGesture
                                 lastMoveReasonWasGesture = false
-                                currentOnCameraSettled(point, zoom, wasGesture)
+                                currentOnCameraSettled(point, zoom, visibleBounds, wasGesture)
                             }
                         }
 
                         map.addOnMapClickListener { latLng ->
+                            if (!currentIsDrawingRoute) {
+                                val hitTagId = findTappedTagId(map, latLng)
+                                if (hitTagId != null) {
+                                    currentOnTagPinTapped(hitTagId)
+                                    return@addOnMapClickListener true
+                                }
+                            }
                             val tapped = GeoPoint(latLng.latitude, latLng.longitude)
                             if (tapped.isValid()) {
                                 currentOnMapTapped(tapped)
@@ -266,7 +312,43 @@ fun MapLibreView(
     }
 }
 
+private fun findTappedTagId(map: MapLibreMap, latLng: LatLng): String? {
+    return try {
+        val screenPt = map.projection.toScreenLocation(latLng)
+        val hitBox = RectF(
+            screenPt.x - 44f,
+            screenPt.y - 44f,
+            screenPt.x + 44f,
+            screenPt.y + 44f
+        )
+        val features = map.queryRenderedFeatures(hitBox, TAGGED_LOCATIONS_LAYER_ID)
+        features.firstOrNull()?.getStringProperty(PROP_TAG_ID)
+    } catch (_: Exception) {
+        null
+    }
+}
+
 private fun ensureOverlayLayers(style: Style) {
+    if (style.getSource(SAVED_TRACK_SOURCE_ID) == null) {
+        style.addSource(GeoJsonSource(SAVED_TRACK_SOURCE_ID, FeatureCollection.fromFeatures(emptyList())))
+        style.addLayer(
+            LineLayer(SAVED_TRACK_CASING_ID, SAVED_TRACK_SOURCE_ID).withProperties(
+                lineColor(AndroidColor.WHITE),
+                lineWidth(7.5f),
+                lineCap(Property.LINE_CAP_ROUND),
+                lineJoin(Property.LINE_JOIN_ROUND)
+            )
+        )
+        style.addLayer(
+            LineLayer(SAVED_TRACK_LINE_ID, SAVED_TRACK_SOURCE_ID).withProperties(
+                lineColor(AndroidColor.parseColor("#5E35B1")),
+                lineWidth(4.5f),
+                lineCap(Property.LINE_CAP_ROUND),
+                lineJoin(Property.LINE_JOIN_ROUND)
+            )
+        )
+    }
+
     if (style.getSource(GPX_ROUTE_SOURCE_ID) == null) {
         style.addSource(GeoJsonSource(GPX_ROUTE_SOURCE_ID, FeatureCollection.fromFeatures(emptyList())))
         style.addLayer(
@@ -299,6 +381,38 @@ private fun ensureOverlayLayers(style: Style) {
         )
     }
 
+    if (style.getSource(DRAWN_ROUTE_LINE_SOURCE_ID) == null) {
+        style.addSource(GeoJsonSource(DRAWN_ROUTE_LINE_SOURCE_ID, FeatureCollection.fromFeatures(emptyList())))
+        style.addLayer(
+            LineLayer(DRAWN_ROUTE_CASING_LAYER_ID, DRAWN_ROUTE_LINE_SOURCE_ID).withProperties(
+                lineColor(AndroidColor.WHITE),
+                lineWidth(8.0f),
+                lineCap(Property.LINE_CAP_ROUND),
+                lineJoin(Property.LINE_JOIN_ROUND)
+            )
+        )
+        style.addLayer(
+            LineLayer(DRAWN_ROUTE_LINE_LAYER_ID, DRAWN_ROUTE_LINE_SOURCE_ID).withProperties(
+                lineColor(AndroidColor.parseColor("#E67E22")),
+                lineWidth(4.8f),
+                lineCap(Property.LINE_CAP_ROUND),
+                lineJoin(Property.LINE_JOIN_ROUND)
+            )
+        )
+    }
+
+    if (style.getSource(DRAWN_ROUTE_POINTS_SOURCE_ID) == null) {
+        style.addSource(GeoJsonSource(DRAWN_ROUTE_POINTS_SOURCE_ID, FeatureCollection.fromFeatures(emptyList())))
+        style.addLayer(
+            CircleLayer(DRAWN_ROUTE_POINTS_LAYER_ID, DRAWN_ROUTE_POINTS_SOURCE_ID).withProperties(
+                circleColor(AndroidColor.parseColor("#E67E22")),
+                circleRadius(6.5f),
+                circleStrokeWidth(2.2f),
+                circleStrokeColor(AndroidColor.WHITE)
+            )
+        )
+    }
+
     if (style.getSource(LIVE_TRACK_SOURCE_ID) == null) {
         style.addSource(GeoJsonSource(LIVE_TRACK_SOURCE_ID, FeatureCollection.fromFeatures(emptyList())))
         style.addLayer(
@@ -324,8 +438,8 @@ private fun ensureOverlayLayers(style: Style) {
         style.addLayer(
             CircleLayer(TAGGED_LOCATIONS_LAYER_ID, TAGGED_LOCATIONS_SOURCE_ID).withProperties(
                 circleColor(AndroidColor.parseColor("#7B1FA2")),
-                circleRadius(6.5f),
-                circleStrokeWidth(2.2f),
+                circleRadius(8.0f),
+                circleStrokeWidth(2.5f),
                 circleStrokeColor(AndroidColor.WHITE)
             )
         )
@@ -370,6 +484,18 @@ private fun ensureOverlayLayers(style: Style) {
     }
 }
 
+private fun updateSavedTrackOverlay(style: Style, points: List<TrackPoint>) {
+    val source = style.getSourceAs<GeoJsonSource>(SAVED_TRACK_SOURCE_ID) ?: return
+    if (points.size < 2) {
+        source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+        return
+    }
+    val linePoints = points.map { Point.fromLngLat(it.longitude, it.latitude) }
+    source.setGeoJson(
+        FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(linePoints)))
+    )
+}
+
 private fun updateGpxRouteOverlay(style: Style, route: GpxRoute?) {
     val lineSource = style.getSourceAs<GeoJsonSource>(GPX_ROUTE_SOURCE_ID)
     val endpointsSource = style.getSourceAs<GeoJsonSource>(GPX_ENDPOINTS_SOURCE_ID)
@@ -394,6 +520,29 @@ private fun updateGpxRouteOverlay(style: Style, route: GpxRoute?) {
     endpointsSource?.setGeoJson(FeatureCollection.fromFeatures(endpoints))
 }
 
+private fun updateDrawnRouteOverlay(style: Style, points: List<GeoPoint>) {
+    val lineSource = style.getSourceAs<GeoJsonSource>(DRAWN_ROUTE_LINE_SOURCE_ID)
+    val ptsSource = style.getSourceAs<GeoJsonSource>(DRAWN_ROUTE_POINTS_SOURCE_ID)
+
+    if (points.isEmpty()) {
+        lineSource?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+        ptsSource?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+        return
+    }
+
+    val ptFeatures = points.map { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) }
+    ptsSource?.setGeoJson(FeatureCollection.fromFeatures(ptFeatures))
+
+    if (points.size >= 2) {
+        val linePoints = points.map { Point.fromLngLat(it.longitude, it.latitude) }
+        lineSource?.setGeoJson(
+            FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(linePoints)))
+        )
+    } else {
+        lineSource?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+    }
+}
+
 private fun updateLiveTrackOverlay(style: Style, points: List<TrackPoint>) {
     val source = style.getSourceAs<GeoJsonSource>(LIVE_TRACK_SOURCE_ID) ?: return
     if (points.size < 2) {
@@ -410,7 +559,9 @@ private fun updateTaggedLocationsOverlay(style: Style, tags: List<LocationTagRec
     val source = style.getSourceAs<GeoJsonSource>(TAGGED_LOCATIONS_SOURCE_ID) ?: return
     val features = tags.mapNotNull { tag ->
         if (tag.point.isValid()) {
-            Feature.fromGeometry(Point.fromLngLat(tag.point.longitude, tag.point.latitude))
+            Feature.fromGeometry(Point.fromLngLat(tag.point.longitude, tag.point.latitude)).apply {
+                addStringProperty(PROP_TAG_ID, tag.id)
+            }
         } else {
             null
         }

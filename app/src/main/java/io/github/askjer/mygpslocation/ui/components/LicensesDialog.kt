@@ -46,13 +46,13 @@ private val AttributionEntries = listOf(
     LicenseEntry(
         name = "OpenFreeMap",
         license = "MIT / Open Infrastructure",
-        summary = "Free, open-source vector map tile hosting and styles (Liberty, Bright, Positron).",
+        summary = "Free, open-source vector map tile hosting and styles (Liberty, Bright, Positron, Dark, Fiord).",
         url = "https://openfreemap.org"
     ),
     LicenseEntry(
         name = "MapLibre Native for Android",
         license = "BSD 2-Clause License",
-        summary = "Open-source native vector map rendering engine for Android (Vulkan & OpenGL ES).",
+        summary = "Open-source native vector map rendering engine and offline tile manager for Android (Vulkan & OpenGL ES).",
         url = "https://github.com/maplibre/maplibre-native"
     ),
     LicenseEntry(
@@ -60,6 +60,12 @@ private val AttributionEntries = listOf(
         license = "Apache License 2.0",
         summary = "Open-source OpenStreetMap geocoding and reverse-geocoding search engine.",
         url = "https://github.com/komoot/photon"
+    ),
+    LicenseEntry(
+        name = "OSRM (Open Source Routing Machine)",
+        license = "BSD 2-Clause License",
+        summary = "Open-source routing engine optionally used to snap user-drawn custom routes onto OpenStreetMap roads.",
+        url = "https://github.com/Project-OSRM/osrm-backend"
     ),
     LicenseEntry(
         name = "AndroidX, Jetpack Compose & Material 3",

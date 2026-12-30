@@ -22,3 +22,10 @@
 -keepclasseswithmembers class io.github.askjer.mygpslocation.network.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep,includedescriptorclasses class io.github.askjer.mygpslocation.export.**$$serializer { *; }
+-keepclassmembers class io.github.askjer.mygpslocation.export.** {
+    *** Companion;
+}
+-keepclasseswithmembers class io.github.askjer.mygpslocation.export.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}

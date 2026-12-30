@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import io.github.askjer.mygpslocation.model.GeoPoint
 import io.github.askjer.mygpslocation.model.TrackPoint
+import io.github.askjer.mygpslocation.model.TrackWaypoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -61,6 +62,7 @@ object MapSnapshotGenerator {
     suspend fun captureTrackingLogSnapshot(
         context: Context,
         points: List<TrackPoint>,
+        waypoints: List<TrackWaypoint> = emptyList(),
         styleUri: String,
         widthPx: Int = 1080,
         heightPx: Int = 680
@@ -120,6 +122,19 @@ object MapSnapshotGenerator {
                     LatLng(points.last().latitude, points.last().longitude)
                 )
                 drawEndpointMarker(canvas, endPt.x, endPt.y, Color.parseColor("#C0392B"), "E")
+            }
+
+            waypoints.forEachIndexed { idx, wp ->
+                val wpPt = snapshot.pixelForLatLng(
+                    LatLng(wp.point.latitude, wp.point.longitude)
+                )
+                drawEndpointMarker(
+                    canvas,
+                    wpPt.x,
+                    wpPt.y,
+                    Color.parseColor("#7B1FA2"),
+                    (idx + 1).toString()
+                )
             }
 
             drawAttributionBadge(canvas, widthPx.toFloat(), heightPx.toFloat())

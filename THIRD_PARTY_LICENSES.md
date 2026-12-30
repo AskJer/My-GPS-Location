@@ -12,19 +12,25 @@ This application is 100% Free and Open Source Software (FOSS) with zero propriet
 * **Attribution:** © OpenStreetMap contributors
 * **License:** Open Database License (ODbL) 1.0
 * **Website / Copyright:** https://www.openstreetmap.org/copyright
-* **Usage:** Street map geometry, labels, and address/place geocoding data.
+* **Usage:** Street map geometry, labels, routing network, and address/place geocoding data.
 
 ### OpenFreeMap
 * **License:** MIT License (code & styles) / OpenStreetMap ODbL (underlying map data)
 * **Website:** https://openfreemap.org
 * **Repository:** https://github.com/hyperknot/openfreemap
-* **Usage:** Free vector tile styles (`liberty`, `bright`, `positron`) rendered via MapLibre Native.
+* **Usage:** Free vector tile styles (`liberty`, `bright`, `positron`, `dark`, `fiord`) and offline map region tiles rendered via MapLibre Native.
 
 ### Photon (by Komoot)
 * **License:** Apache License 2.0 (software) / OpenStreetMap ODbL (data)
 * **Repository:** https://github.com/komoot/photon
 * **Default Public Instance:** https://photon.komoot.io (configurable in app Settings to any self-hosted Photon server)
 * **Usage:** Forward geocoding (search-as-you-type autocomplete) and reverse geocoding (`/reverse`).
+
+### OSRM (Open Source Routing Machine)
+* **License:** BSD 2-Clause License (software) / OpenStreetMap ODbL (data)
+* **Repository:** https://github.com/Project-OSRM/osrm-backend
+* **Default Public Instance:** https://router.project-osrm.org (only invoked when the user explicitly taps *Snap Roads* while drawing a custom route)
+* **Usage:** Optional road-snapping of user-drawn map waypoints onto OpenStreetMap streets.
 
 ---
 
@@ -50,7 +56,7 @@ All bundled software dependencies use permissive licenses (BSD 2-Clause, Apache 
 
 ## Upstream License Notices
 
-### BSD 2-Clause License (MapLibre Native)
+### BSD 2-Clause License (MapLibre Native, OSRM)
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
@@ -60,5 +66,5 @@ Licensed under the Apache License, Version 2.0 (the "License"); you may not use 
 https://www.apache.org/licenses/LICENSE-2.0
 
 ### Open Database License (ODbL 1.0)
-Map and geocoding data are provided by © OpenStreetMap contributors and made available under the Open Database License:
+Map, routing, and geocoding data are provided by © OpenStreetMap contributors and made available under the Open Database License:
 https://opendatacommons.org/licenses/odbl/1-0/

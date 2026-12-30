@@ -62,6 +62,20 @@ class RecordsRepository(
             }
         }
 
+    suspend fun replaceAll(
+        locationTags: List<LocationTagRecord>,
+        trackingLogs: List<TrackingLog>
+    ) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val sortedTags = locationTags.sortedByDescending { it.createdAtMs }
+            val sortedLogs = trackingLogs.sortedByDescending { it.startedAtMs }
+            writeAtomically(locationTagsFile, json.encodeToString(tagListSerializer, sortedTags))
+            writeAtomically(trackingLogsFile, json.encodeToString(trackingListSerializer, sortedLogs))
+            _locationTags.value = sortedTags
+            _trackingLogs.value = sortedLogs
+        }
+    }
+
     suspend fun deleteTrackingLog(id: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val removed = _trackingLogs.value.firstOrNull { it.id == id }
@@ -69,6 +83,9 @@ class RecordsRepository(
             writeAtomically(trackingLogsFile, json.encodeToString(trackingListSerializer, updated))
             _trackingLogs.value = updated
             removed?.mapSnapshotFileName?.let { MediaStorageHelper.deleteSnapshotFile(context, it) }
+            removed?.waypoints?.forEach { wp ->
+                MediaStorageHelper.deletePhotoFile(context, wp.photoFileName)
+            }
         }
     }
 

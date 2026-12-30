@@ -1,0 +1,5 @@
+Added GPS tracking, location notebook, and single-file HTML exports:
+• Live GPS path recording with foreground service and interactive map view
+• Location tagging with notes, camera/gallery photos, and save-time map zoom picker
+• Self-contained single-file offline HTML exports with embedded maps & photos
+• One-tap replay of recorded tracking logs as GPX mock routes

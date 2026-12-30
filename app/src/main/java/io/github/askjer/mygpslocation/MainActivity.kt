@@ -1,6 +1,9 @@
 package io.github.askjer.mygpslocation
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -16,6 +19,7 @@ import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import io.github.askjer.mygpslocation.data.MediaStorageHelper
 import io.github.askjer.mygpslocation.location.DeviceLocationReader
+import io.github.askjer.mygpslocation.location.FloatingJoystickService
 import io.github.askjer.mygpslocation.ui.MainScreen
 import io.github.askjer.mygpslocation.ui.MainViewModel
 import io.github.askjer.mygpslocation.ui.theme.MyGpsLocationTheme
@@ -78,18 +82,44 @@ class MainActivity : ComponentActivity() {
     }
 
     private val createHtmlDocumentLauncher = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("text/html")
+        ActivityResultContracts.CreateDocument(MainViewModel.MIME_HTML)
     ) { uri ->
-        if (uri != null) {
-            viewModel.writePendingHtmlToUri(uri)
-        }
+        if (uri != null) viewModel.writePendingTextExportToUri(uri)
+    }
+
+    private val createGpxDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument(MainViewModel.MIME_GPX)
+    ) { uri ->
+        if (uri != null) viewModel.writePendingTextExportToUri(uri)
+    }
+
+    private val createKmlDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument(MainViewModel.MIME_KML)
+    ) { uri ->
+        if (uri != null) viewModel.writePendingTextExportToUri(uri)
+    }
+
+    private val createGeoJsonDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument(MainViewModel.MIME_GEOJSON)
+    ) { uri ->
+        if (uri != null) viewModel.writePendingTextExportToUri(uri)
+    }
+
+    private val createBackupZipLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) viewModel.exportBackupZipToUri(uri)
+    }
+
+    private val restoreBackupZipLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.restoreBackupZipFromUri(uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        )
+        applyStatusBarStyle(isDarkMap = false)
 
         if (!DeviceLocationReader.hasLocationPermission(this)) {
             requestLocationPermissions()
@@ -99,9 +129,18 @@ class MainActivity : ComponentActivity() {
             MyGpsLocationTheme {
                 MainScreen(
                     viewModel = viewModel,
+                    onMapDarkStyleChanged = { isDarkMap ->
+                        applyStatusBarStyle(isDarkMap)
+                    },
                     onRequestLocationPermission = { requestLocationPermissions() },
                     onRequestNotificationPermissionAndRun = { action ->
                         requestNotificationsThenRun(action)
+                    },
+                    onRequestOverlayPermission = {
+                        try {
+                            startActivity(FloatingJoystickService.createOverlayPermissionIntent(this))
+                        } catch (_: Exception) {
+                        }
                     },
                     onPickGpxFile = {
                         gpxDocumentLauncher.launch(
@@ -114,13 +153,38 @@ class MainActivity : ComponentActivity() {
                             )
                         )
                     },
-                    onTakeTagPhoto = { launchCameraCapture() },
-                    onPickTagGalleryPhoto = { pickGalleryPhotoLauncher.launch("image/*") },
-                    onSaveHtmlDocument = { suggestedName ->
-                        createHtmlDocumentLauncher.launch(suggestedName)
+                    onTakePhoto = { launchCameraCapture() },
+                    onPickGalleryPhoto = { pickGalleryPhotoLauncher.launch("image/*") },
+                    onSaveDocument = { suggestedName, mimeType ->
+                        when (mimeType) {
+                            MainViewModel.MIME_GPX -> createGpxDocumentLauncher.launch(suggestedName)
+                            MainViewModel.MIME_KML -> createKmlDocumentLauncher.launch(suggestedName)
+                            MainViewModel.MIME_GEOJSON -> createGeoJsonDocumentLauncher.launch(suggestedName)
+                            else -> createHtmlDocumentLauncher.launch(suggestedName)
+                        }
                     },
                     onShareHtmlFile = { uri, subject ->
                         launchHtmlShareSheet(uri, subject)
+                    },
+                    onExportBackupZip = { suggestedName ->
+                        createBackupZipLauncher.launch(suggestedName)
+                    },
+                    onRestoreBackupZip = {
+                        restoreBackupZipLauncher.launch(
+                            arrayOf("application/zip", "application/octet-stream", "*/*")
+                        )
+                    },
+                    onCopyText = { label, text ->
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+                    },
+                    onShareText = { subject, text ->
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, subject)
+                            putExtra(Intent.EXTRA_TEXT, text)
+                        }
+                        startActivity(Intent.createChooser(shareIntent, "Share Location"))
                     }
                 )
             }
@@ -130,6 +194,15 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshSystemStatus()
+    }
+
+    private fun applyStatusBarStyle(isDarkMap: Boolean) {
+        val barStyle = if (isDarkMap) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = barStyle)
     }
 
     private fun launchCameraCapture() {

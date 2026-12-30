@@ -141,6 +141,7 @@ class MockLocationService : Service() {
                         requiresMockPermission = false
                     )
                 }
+                QuickMockTileService.requestSync(this)
 
                 if (mockLoopJob?.isActive != true) {
                     startInjectionLoop()
@@ -476,6 +477,8 @@ class MockLocationService : Service() {
             errorMessage = errorMessage,
             requiresMockPermission = requiresMockPermission
         )
+        FloatingJoystickService.stop(this)
+        QuickMockTileService.requestSync(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -487,6 +490,8 @@ class MockLocationService : Service() {
         if (MockLocationStateHolder.state.value.isMocking) {
             MockLocationStateHolder.resetInactive()
         }
+        FloatingJoystickService.stop(this)
+        QuickMockTileService.requestSync(this)
         serviceScope.cancel()
         super.onDestroy()
     }

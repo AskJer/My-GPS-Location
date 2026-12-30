@@ -5,6 +5,7 @@ import io.github.askjer.mygpslocation.model.GeoPoint
 import io.github.askjer.mygpslocation.model.LocationTagPhoto
 import io.github.askjer.mygpslocation.model.LocationTagRecord
 import io.github.askjer.mygpslocation.model.TrackPoint
+import io.github.askjer.mygpslocation.model.TrackWaypoint
 import io.github.askjer.mygpslocation.model.TrackingLog
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -147,7 +148,8 @@ object HtmlReportExporter {
 
     fun buildTrackingLogHtml(
         log: TrackingLog,
-        mapSnapshotDataUri: String?
+        mapSnapshotDataUri: String?,
+        waypointsWithPhotoDataUris: List<Pair<TrackWaypoint, String?>> = emptyList()
     ): String {
         val safeTitle = escapeHtml(log.title.ifBlank { "GPS Tracking Log" })
         val startedStr = formatTimestamp(log.startedAtMs)
@@ -183,6 +185,68 @@ object HtmlReportExporter {
             <section class="card">
               <h2>Trip Notes</h2>
               <div class="notes-body">${escapeHtml(log.notes).replace("\n", "<br>")}</div>
+            </section>
+            """.trimIndent()
+        } else {
+            ""
+        }
+
+        val elevationChartSvg = TrackChartBuilder.buildElevationChartSvg(log.points)
+        val speedChartSvg = TrackChartBuilder.buildSpeedChartSvg(log.points)
+        val chartsMarkup = if (elevationChartSvg != null || speedChartSvg != null) {
+            buildString {
+                if (elevationChartSvg != null) {
+                    appendLine(
+                        """
+                        <section class="card">
+                          <h2>Elevation Profile</h2>
+                          $elevationChartSvg
+                        </section>
+                        """.trimIndent()
+                    )
+                }
+                if (speedChartSvg != null) {
+                    appendLine(
+                        """
+                        <section class="card">
+                          <h2>Speed Profile</h2>
+                          $speedChartSvg
+                        </section>
+                        """.trimIndent()
+                    )
+                }
+            }
+        } else {
+            ""
+        }
+
+        val waypointsMarkup = if (waypointsWithPhotoDataUris.isNotEmpty()) {
+            val cards = waypointsWithPhotoDataUris.mapIndexed { idx, (wp, photoUri) ->
+                val wpTitle = escapeHtml(wp.title.ifBlank { "Waypoint ${idx + 1}" })
+                val wpNotes = escapeHtml(wp.notes).replace("\n", "<br>")
+                val wpCoords = wp.point.formatCoordinates(6)
+                val photoHtml = if (!photoUri.isNullOrBlank()) {
+                    """<img src="$photoUri" alt="$wpTitle" class="photo-img" onclick="openLightbox(this.src, this.alt)" />"""
+                } else {
+                    ""
+                }
+                """
+                <figure class="photo-card">
+                  $photoHtml
+                  <figcaption>
+                    <strong>#${idx + 1} · $wpTitle</strong><br />
+                    <span class="mono">$wpCoords · ${formatTimeOnly(wp.timestampMs)}</span>
+                    ${if (wpNotes.isNotBlank()) "<br />$wpNotes" else ""}
+                  </figcaption>
+                </figure>
+                """.trimIndent()
+            }.joinToString("\n")
+            """
+            <section class="card">
+              <h2>Waypoints &amp; Photos (${waypointsWithPhotoDataUris.size})</h2>
+              <div class="photo-grid">
+                $cards
+              </div>
             </section>
             """.trimIndent()
         } else {
@@ -244,6 +308,8 @@ object HtmlReportExporter {
     </section>
 
     $notesMarkup
+    $chartsMarkup
+    $waypointsMarkup
 
     <section class="card">
       <h2>Track Points (${sampledPoints.size}${if (sampledPoints.size < log.points.size) " sampled of ${log.points.size}" else ""})</h2>
@@ -265,7 +331,23 @@ object HtmlReportExporter {
     </footer>
   </main>
 
+  <div id="lightbox" class="lightbox" onclick="closeLightbox()">
+    <img id="lightbox-img" src="" alt="" />
+    <p id="lightbox-caption"></p>
+  </div>
+
   <script>
+    function openLightbox(src, caption) {
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox-caption').textContent = caption || '';
+      document.getElementById('lightbox').classList.add('open');
+    }
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+    }
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') closeLightbox();
+    });
     const TRACK_NAME = ${jsonStringLiteral(log.title)};
     const TRACK_POINTS = [$gpxPointsJs];
     function downloadGpx() {

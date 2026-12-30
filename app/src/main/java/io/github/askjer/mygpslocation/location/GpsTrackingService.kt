@@ -40,9 +40,8 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Foreground location service that records GPS travel into a [TrackingLog].
- * Runs independently of [MockLocationService] and persists the completed track
- * immediately upon stopping (including when stopped from the notification action).
+ * Foreground location service that records GPS travel into a [TrackingLog],
+ * supporting live pause/resume and mid-track waypoints/photos.
  */
 class GpsTrackingService : Service() {
 
@@ -52,7 +51,10 @@ class GpsTrackingService : Service() {
     private val recordedPoints = mutableListOf<TrackPoint>()
     private var totalDistanceMeters = 0.0
     private var startedAtMs = 0L
+    private var pausedAtMs: Long? = null
+    private var accumulatedPausedMs = 0L
     private var isRecording = false
+    private var isPaused = false
     private var lastNotificationRefreshElapsedMs = 0L
     private var finalized = false
 
@@ -83,6 +85,30 @@ class GpsTrackingService : Service() {
                 return START_NOT_STICKY
             }
 
+            ACTION_PAUSE -> {
+                if (isRecording && !isPaused) {
+                    isPaused = true
+                    pausedAtMs = System.currentTimeMillis()
+                    GpsTrackingStateHolder.update { it.copy(isPaused = true) }
+                    refreshNotificationNow()
+                }
+                return START_STICKY
+            }
+
+            ACTION_RESUME -> {
+                if (isRecording && isPaused) {
+                    val pausedSince = pausedAtMs
+                    if (pausedSince != null) {
+                        accumulatedPausedMs += (System.currentTimeMillis() - pausedSince).coerceAtLeast(0L)
+                    }
+                    pausedAtMs = null
+                    isPaused = false
+                    GpsTrackingStateHolder.update { it.copy(isPaused = false) }
+                    refreshNotificationNow()
+                }
+                return START_STICKY
+            }
+
             ACTION_START -> {
                 if (isRecording) {
                     return START_STICKY
@@ -101,11 +127,14 @@ class GpsTrackingService : Service() {
                 recordedPoints.clear()
                 totalDistanceMeters = 0.0
                 startedAtMs = System.currentTimeMillis()
+                pausedAtMs = null
+                accumulatedPausedMs = 0L
                 finalized = false
                 isRecording = true
+                isPaused = false
 
                 try {
-                    startAsLocationForeground(buildNotification(0.0, 0))
+                    startAsLocationForeground(buildNotification(0.0, 0, paused = false))
                     lastNotificationRefreshElapsedMs = SystemClock.elapsedRealtime()
                 } catch (_: SecurityException) {
                     isRecording = false
@@ -122,8 +151,10 @@ class GpsTrackingService : Service() {
                 GpsTrackingStateHolder.update {
                     it.copy(
                         isTracking = true,
+                        isPaused = false,
                         startedAtMs = startedAtMs,
                         points = emptyList(),
+                        waypoints = emptyList(),
                         totalDistanceMeters = 0.0,
                         lastPoint = null,
                         errorMessage = null
@@ -201,7 +232,7 @@ class GpsTrackingService : Service() {
     }
 
     private fun handleIncomingLocation(location: Location) {
-        if (!isRecording) return
+        if (!isRecording || isPaused) return
         val candidate = TrackPoint(
             latitude = location.latitude,
             longitude = location.longitude,
@@ -233,13 +264,17 @@ class GpsTrackingService : Service() {
         val nowElapsed = SystemClock.elapsedRealtime()
         if (nowElapsed - lastNotificationRefreshElapsedMs >= NOTIFICATION_REFRESH_MS) {
             lastNotificationRefreshElapsedMs = nowElapsed
-            try {
-                notificationManager.notify(
-                    NOTIFICATION_ID,
-                    buildNotification(totalDistanceMeters, recordedPoints.size)
-                )
-            } catch (_: Exception) {
-            }
+            refreshNotificationNow()
+        }
+    }
+
+    private fun refreshNotificationNow() {
+        try {
+            notificationManager.notify(
+                NOTIFICATION_ID,
+                buildNotification(totalDistanceMeters, recordedPoints.size, paused = isPaused)
+            )
+        } catch (_: Exception) {
         }
     }
 
@@ -254,19 +289,29 @@ class GpsTrackingService : Service() {
         finalized = true
         isRecording = false
 
+        val pausedSince = pausedAtMs
+        if (pausedSince != null) {
+            accumulatedPausedMs += (System.currentTimeMillis() - pausedSince).coerceAtLeast(0L)
+            pausedAtMs = null
+        }
+        isPaused = false
+
         try {
             locationManager.removeUpdates(locationListener)
         } catch (_: Exception) {
         }
 
         val pointsCopy = recordedPoints.toList()
+        val waypointsCopy = GpsTrackingStateHolder.state.value.waypoints
         val endedAt = System.currentTimeMillis()
 
         if (pointsCopy.isEmpty()) {
             GpsTrackingStateHolder.update {
                 it.copy(
                     isTracking = false,
+                    isPaused = false,
                     points = emptyList(),
+                    waypoints = emptyList(),
                     totalDistanceMeters = 0.0,
                     lastPoint = null,
                     errorMessage = "No GPS points were recorded before stopping."
@@ -282,7 +327,9 @@ class GpsTrackingService : Service() {
             title = "Track · ${titleFormatter.format(Date(startedAtMs))}",
             startedAtMs = startedAtMs,
             endedAtMs = endedAt.coerceAtLeast(startedAtMs),
+            pausedDurationMs = accumulatedPausedMs,
             points = pointsCopy,
+            waypoints = waypointsCopy,
             totalDistanceMeters = totalDistanceMeters
         )
 
@@ -293,14 +340,15 @@ class GpsTrackingService : Service() {
         GpsTrackingStateHolder.update {
             it.copy(
                 isTracking = false,
+                isPaused = false,
                 points = emptyList(),
+                waypoints = emptyList(),
                 totalDistanceMeters = 0.0,
                 lastPoint = null,
                 completedLogEvent = log
             )
         }
 
-        // Capture a real OpenFreeMap snapshot of the recorded path in the background.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             val styleUri = try {
                 app.preferencesRepository.configFlow.first().mapStyle.styleUri
@@ -310,6 +358,7 @@ class GpsTrackingService : Service() {
             val bitmap = MapSnapshotGenerator.captureTrackingLogSnapshot(
                 context = app,
                 points = pointsCopy,
+                waypoints = waypointsCopy,
                 styleUri = styleUri
             )
             if (bitmap != null) {
@@ -353,7 +402,7 @@ class GpsTrackingService : Service() {
         }
     }
 
-    private fun buildNotification(distanceMeters: Double, pointCount: Int): Notification {
+    private fun buildNotification(distanceMeters: Double, pointCount: Int, paused: Boolean): Notification {
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -361,6 +410,16 @@ class GpsTrackingService : Service() {
             this,
             10,
             openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val pauseResumeIntent = Intent(this, GpsTrackingService::class.java).apply {
+            action = if (paused) ACTION_RESUME else ACTION_PAUSE
+        }
+        val pauseResumePendingIntent = PendingIntent.getService(
+            this,
+            12,
+            pauseResumeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -374,16 +433,25 @@ class GpsTrackingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val contentText = "${GeoMovementMath.formatDistance(distanceMeters)} · $pointCount points recorded"
+        val statusPrefix = if (paused) "Paused · " else ""
+        val contentText = "$statusPrefix${GeoMovementMath.formatDistance(distanceMeters)} · $pointCount points"
 
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_gps)
-            .setContentTitle(getString(R.string.tracking_notification_title))
+            .setContentTitle(
+                if (paused) "GPS Track Paused" else getString(R.string.tracking_notification_title)
+            )
             .setContentText(contentText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(openAppPendingIntent)
+            .addAction(
+                0,
+                if (paused) getString(R.string.tracking_action_resume)
+                else getString(R.string.tracking_action_pause),
+                pauseResumePendingIntent
+            )
             .addAction(
                 0,
                 getString(R.string.tracking_action_stop),
@@ -394,6 +462,8 @@ class GpsTrackingService : Service() {
 
     companion object {
         const val ACTION_START = "io.github.askjer.mygpslocation.action.TRACKING_START"
+        const val ACTION_PAUSE = "io.github.askjer.mygpslocation.action.TRACKING_PAUSE"
+        const val ACTION_RESUME = "io.github.askjer.mygpslocation.action.TRACKING_RESUME"
         const val ACTION_STOP = "io.github.askjer.mygpslocation.action.TRACKING_STOP"
 
         private const val NOTIFICATION_CHANNEL_ID = "gps_tracking_channel"
@@ -421,6 +491,20 @@ class GpsTrackingService : Service() {
                 action = ACTION_START
             }
             ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun pause(context: Context) {
+            val intent = Intent(context, GpsTrackingService::class.java).apply {
+                action = ACTION_PAUSE
+            }
+            context.startService(intent)
+        }
+
+        fun resume(context: Context) {
+            val intent = Intent(context, GpsTrackingService::class.java).apply {
+                action = ACTION_RESUME
+            }
+            context.startService(intent)
         }
 
         fun stop(context: Context) {

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.EditLocationAlt
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -53,7 +55,9 @@ fun GpxRouteSheet(
     speedMps: Float,
     isLooping: Boolean,
     onImportGpxFile: () -> Unit,
+    onStartDrawRoute: () -> Unit,
     onCreateDemoRoute: () -> Unit,
+    onExportLoadedGpx: () -> Unit,
     onStartOrResumeRoute: () -> Unit,
     onPauseRoute: () -> Unit,
     onRestartRoute: () -> Unit,
@@ -65,6 +69,7 @@ fun GpxRouteSheet(
     val isPlayingThisRoute = mockState.isMocking && mockState.mode == MockMode.GPX_ROUTE
     val isPaused = isPlayingThisRoute && mockState.gpxIsPaused
     val isFinished = isPlayingThisRoute && mockState.gpxFinished
+    @Suppress("DEPRECATION")
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -92,7 +97,7 @@ fun GpxRouteSheet(
             )
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
@@ -104,8 +109,24 @@ fun GpxRouteSheet(
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Import .GPX")
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Import")
+                }
+
+                FilledTonalButton(
+                    onClick = {
+                        onDismiss()
+                        onStartDrawRoute()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.EditLocationAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Draw")
                 }
 
                 OutlinedButton(
@@ -117,8 +138,8 @@ fun GpxRouteSheet(
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Demo Loop")
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Demo")
                 }
             }
 
@@ -151,14 +172,25 @@ fun GpxRouteSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            TextButton(onClick = onClearRoute) {
-                                Icon(
-                                    imageVector = Icons.Outlined.DeleteOutline,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Clear")
+                            Row {
+                                TextButton(onClick = onExportLoadedGpx) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Download,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(".GPX")
+                                }
+                                TextButton(onClick = onClearRoute) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Clear")
+                                }
                             }
                         }
 

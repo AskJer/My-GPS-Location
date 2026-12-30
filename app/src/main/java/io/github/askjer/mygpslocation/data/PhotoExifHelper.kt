@@ -4,6 +4,7 @@ import androidx.exifinterface.media.ExifInterface
 import io.github.askjer.mygpslocation.BuildConfig
 import io.github.askjer.mygpslocation.model.LocationTagPhoto
 import io.github.askjer.mygpslocation.model.LocationTagRecord
+import io.github.askjer.mygpslocation.model.TrackWaypoint
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -146,6 +147,40 @@ object PhotoExifHelper {
             exif.saveAttributes()
         } catch (_: Exception) {
         }
+    }
+
+    /**
+     * Preserves camera EXIF on a track waypoint photo while writing GPS coordinates,
+     * altitude, UTC timestamp, Software, ImageDescription, and UserComment from [waypoint].
+     */
+    fun writeTrackWaypointExif(
+        photoFile: File,
+        waypoint: TrackWaypoint,
+        trackTitle: String = "",
+        versionName: String = BuildConfig.VERSION_NAME
+    ) {
+        if (!photoFile.isFile || !waypoint.point.isValid()) return
+        val syntheticRecord = LocationTagRecord(
+            id = waypoint.id,
+            title = waypoint.title.ifBlank { trackTitle.ifBlank { "Track Waypoint" } },
+            addressSubtitle = trackTitle,
+            notes = waypoint.notes,
+            point = waypoint.point,
+            altitudeMeters = waypoint.altitudeMeters,
+            createdAtMs = waypoint.timestampMs,
+            updatedAtMs = waypoint.timestampMs
+        )
+        val syntheticPhoto = LocationTagPhoto(
+            id = waypoint.id,
+            fileName = photoFile.name,
+            capturedAtMs = waypoint.timestampMs
+        )
+        writeLocationRecordExif(
+            photoFile = photoFile,
+            record = syntheticRecord,
+            photo = syntheticPhoto,
+            versionName = versionName
+        )
     }
 
     fun buildSoftwareTag(versionName: String): String {

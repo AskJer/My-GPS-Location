@@ -1,6 +1,7 @@
 package io.github.askjer.mygpslocation.location
 
 import io.github.askjer.mygpslocation.model.TrackPoint
+import io.github.askjer.mygpslocation.model.TrackWaypoint
 import io.github.askjer.mygpslocation.model.TrackingLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,8 +10,10 @@ import kotlinx.coroutines.flow.update
 
 data class GpsTrackingState(
     val isTracking: Boolean = false,
+    val isPaused: Boolean = false,
     val startedAtMs: Long = 0L,
     val points: List<TrackPoint> = emptyList(),
+    val waypoints: List<TrackWaypoint> = emptyList(),
     val totalDistanceMeters: Double = 0.0,
     val lastPoint: TrackPoint? = null,
     val completedLogEvent: TrackingLog? = null,
@@ -23,6 +26,13 @@ object GpsTrackingStateHolder {
 
     fun update(transform: (GpsTrackingState) -> GpsTrackingState) {
         _state.update(transform)
+    }
+
+    fun addLiveWaypoint(waypoint: TrackWaypoint) {
+        _state.update { current ->
+            if (!current.isTracking) current
+            else current.copy(waypoints = current.waypoints + waypoint)
+        }
     }
 
     fun consumeCompletedLog() {

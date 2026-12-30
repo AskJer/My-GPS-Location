@@ -21,11 +21,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.askjer.mygpslocation.data.MediaStorageHelper
+import io.github.askjer.mygpslocation.model.CoordinateFormat
 import io.github.askjer.mygpslocation.model.LocationTagPhoto
 import io.github.askjer.mygpslocation.model.LocationTagRecord
 import io.github.askjer.mygpslocation.model.MapStyleOption
@@ -62,8 +65,13 @@ import java.util.Locale
 @Composable
 fun LocationTagDetailDialog(
     record: LocationTagRecord,
+    coordinateFormat: CoordinateFormat,
+    onCopyCoordinates: () -> Unit,
+    onShareGeoUri: () -> Unit,
     onExportHtml: () -> Unit,
     onShareHtml: () -> Unit,
+    onExportKml: () -> Unit,
+    onExportGeoJson: () -> Unit,
     onJumpToMap: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -144,12 +152,39 @@ fun LocationTagDetailDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.padding(12.dp)
                     ) {
-                        Text(
-                            text = record.point.formatCoordinates(6),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = record.point.format(coordinateFormat, 6),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = onCopyCoordinates,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = "Copy coordinates",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onShareGeoUri,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Share,
+                                    contentDescription = "Share geo link",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                         val meta = buildString {
                             append(String.format(Locale.US, "Zoom %.1f", record.mapZoomLevel))
                             record.altitudeMeters?.let {
@@ -242,6 +277,20 @@ fun LocationTagDetailDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Share HTML")
                     }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    AssistChip(
+                        onClick = onExportKml,
+                        label = { Text("Export .KML") }
+                    )
+                    AssistChip(
+                        onClick = onExportGeoJson,
+                        label = { Text("Export GeoJSON") }
+                    )
                 }
 
                 Row(

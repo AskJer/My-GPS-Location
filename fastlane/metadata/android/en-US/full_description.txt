@@ -1,0 +1,21 @@
+My GPS Location gives you full control over your Android device's GPS capabilities in a 100% Free and Open Source (GPL-3.0) app — with zero proprietary SDKs, zero Google Play Services dependencies, zero ads, and zero trackers.
+
+STREET MAPS & OFFLINE SUPPORT
+• Interactive OpenFreeMap vector street maps powered by MapLibre Native (Liberty, Bright, Positron, Dark, and Fiord styles) with optional Auto Dark Map synced to Android Dark Mode.
+• Automatically centers on your device's real current GPS location when no mock location is active.
+• Download offline map regions directly to your device for offline field work and GPS tracking.
+• Search-as-you-type address lookup and reverse geocoding powered by Photon (with a configurable server URL for self-hosted Photon instances), plus direct coordinate search and Decimal (DD) / DMS display formats.
+
+INTENTIONAL GPS EMULATION (VIA ANDROID DEVELOPER OPTIONS)
+• Guided Developer Options setup assistant with live status detection and one-tap Settings shortcuts.
+• Pin-drop GPS emulation with configurable altitude, accuracy, update interval, subtle drift/jitter, and optional Network/Fused provider emulation.
+• In-app compass Joystick AND optional system-wide Floating Joystick overlay so you can steer mock GPS movement while viewing other apps.
+• Import .GPX routes, tap-to-draw custom routes on the street map with optional OSRM road snapping, export routes to .GPX, and play back smoothly with speed, bearing, pause/resume, and looping.
+• Android Quick Settings Tile to toggle your last mocked location straight from the notification shade.
+
+GPS TRACKING & FIELD LOCATION NOTEBOOK
+• Record GPS paths via a dedicated foreground service with live Pause/Resume and mid-track photo & note waypoints.
+• Inspect recorded paths with fitted street maps, Elevation & Speed profile charts, main-map track overlays, and one-tap replay as a GPX mock route.
+• Tag precise locations with titles, multi-line notes, camera or gallery photos, and a live save-time map zoom level picker; tap purple pins directly on the main map to inspect records.
+• Export any Location Record or Tracking Log as a single self-contained offline HTML report (with embedded map snapshots, SVG charts, and photos retaining original camera EXIF plus geotagged coordinates, altitude, timestamp, and notes), or export directly to GPX, KML, or GeoJSON.
+• Full local .ZIP Backup & Restore for all settings, favorites, recents, location tags, tracking logs, photos, and map snapshots.

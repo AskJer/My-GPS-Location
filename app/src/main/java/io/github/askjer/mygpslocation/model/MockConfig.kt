@@ -6,25 +6,43 @@ enum class MapStyleOption(
     val id: String,
     val displayName: String,
     val description: String,
-    val styleUri: String
+    val styleUri: String,
+    val isDark: Boolean = false
 ) {
     LIBERTY(
         id = "liberty",
         displayName = "Liberty",
         description = "Full-detail street map",
-        styleUri = "https://tiles.openfreemap.org/styles/liberty"
+        styleUri = "https://tiles.openfreemap.org/styles/liberty",
+        isDark = false
     ),
     BRIGHT(
         id = "bright",
         displayName = "Bright",
         description = "High-contrast clear labels",
-        styleUri = "https://tiles.openfreemap.org/styles/bright"
+        styleUri = "https://tiles.openfreemap.org/styles/bright",
+        isDark = false
     ),
     POSITRON(
         id = "positron",
         displayName = "Positron",
         description = "Clean minimal light map",
-        styleUri = "https://tiles.openfreemap.org/styles/positron"
+        styleUri = "https://tiles.openfreemap.org/styles/positron",
+        isDark = false
+    ),
+    DARK(
+        id = "dark",
+        displayName = "Dark",
+        description = "Night-friendly dark basemap",
+        styleUri = "https://tiles.openfreemap.org/styles/dark",
+        isDark = true
+    ),
+    FIORD(
+        id = "fiord",
+        displayName = "Fiord",
+        description = "Deep blue-slate dark map",
+        styleUri = "https://tiles.openfreemap.org/styles/fiord",
+        isDark = true
     );
 
     companion object {
@@ -42,10 +60,24 @@ data class MockConfig(
     val jitterRadiusMeters: Float = DEFAULT_JITTER_RADIUS_METERS,
     val mockNetworkProvider: Boolean = true,
     val photonBaseUrl: String = DEFAULT_PHOTON_BASE_URL,
-    val mapStyleId: String = MapStyleOption.LIBERTY.id
+    val mapStyleId: String = MapStyleOption.LIBERTY.id,
+    val autoDarkMap: Boolean = false,
+    val coordinateFormatId: String = CoordinateFormat.DECIMAL.id
 ) {
     val mapStyle: MapStyleOption
         get() = MapStyleOption.fromId(mapStyleId)
+
+    val coordinateFormat: CoordinateFormat
+        get() = CoordinateFormat.fromId(coordinateFormatId)
+
+    fun resolveEffectiveMapStyle(isSystemDarkTheme: Boolean): MapStyleOption {
+        val chosen = mapStyle
+        return if (autoDarkMap && isSystemDarkTheme && !chosen.isDark) {
+            MapStyleOption.DARK
+        } else {
+            chosen
+        }
+    }
 
     fun normalizedPhotonBaseUrl(): String {
         val trimmed = photonBaseUrl.trim().trimEnd('/')

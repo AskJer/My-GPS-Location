@@ -4,6 +4,7 @@ import android.app.Application
 import io.github.askjer.mygpslocation.data.AppPreferencesRepository
 import io.github.askjer.mygpslocation.data.RecordsRepository
 import io.github.askjer.mygpslocation.network.AppUserAgent
+import io.github.askjer.mygpslocation.network.OsrmRouteClient
 import io.github.askjer.mygpslocation.network.PhotonClient
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
@@ -23,6 +24,9 @@ class MyGpsLocationApp : Application() {
     lateinit var photonClient: PhotonClient
         private set
 
+    lateinit var osrmRouteClient: OsrmRouteClient
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -35,5 +39,6 @@ class MyGpsLocationApp : Application() {
         preferencesRepository = AppPreferencesRepository(this)
         recordsRepository = RecordsRepository(this)
         photonClient = PhotonClient(okHttpClient)
+        osrmRouteClient = OsrmRouteClient(okHttpClient)
     }
 }

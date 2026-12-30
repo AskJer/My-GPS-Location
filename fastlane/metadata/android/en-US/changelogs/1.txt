@@ -1,0 +1,7 @@
+Initial 100% FOSS release of My GPS Location:
+• OpenFreeMap vector street maps (Liberty, Bright, Positron) via MapLibre Native
+• Real-location default centering via AOSP LocationManager
+• Photon address search & reverse geocoding (configurable server URL)
+• Guided Developer Options setup & foreground Mock GPS service
+• Virtual GPS Joystick & GPX route playback
+• Favorites, recents, and advanced GPS settings

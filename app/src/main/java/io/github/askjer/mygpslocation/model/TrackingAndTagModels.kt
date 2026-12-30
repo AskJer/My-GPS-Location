@@ -15,18 +15,31 @@ data class TrackPoint(
 }
 
 @Serializable
+data class TrackWaypoint(
+    val id: String,
+    val title: String,
+    val notes: String = "",
+    val point: GeoPoint,
+    val altitudeMeters: Double? = null,
+    val photoFileName: String? = null,
+    val timestampMs: Long
+)
+
+@Serializable
 data class TrackingLog(
     val id: String,
     val title: String,
     val notes: String = "",
     val startedAtMs: Long,
     val endedAtMs: Long,
+    val pausedDurationMs: Long = 0L,
     val points: List<TrackPoint>,
+    val waypoints: List<TrackWaypoint> = emptyList(),
     val totalDistanceMeters: Double,
     val mapSnapshotFileName: String? = null
 ) {
     val durationMs: Long
-        get() = (endedAtMs - startedAtMs).coerceAtLeast(0L)
+        get() = (endedAtMs - startedAtMs - pausedDurationMs).coerceAtLeast(0L)
 
     val averageSpeedMps: Float
         get() {

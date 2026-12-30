@@ -10,11 +10,13 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.askjer.mygpslocation.model.CoordinateFormat
 import io.github.askjer.mygpslocation.model.GeoPoint
 import io.github.askjer.mygpslocation.model.MapStyleOption
 import io.github.askjer.mygpslocation.model.MockConfig
 import io.github.askjer.mygpslocation.model.SavedLocation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -22,6 +24,11 @@ import java.util.UUID
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = "my_gps_location_prefs"
+)
+
+data class LastMockedTarget(
+    val point: GeoPoint,
+    val label: String
 )
 
 class AppPreferencesRepository(
@@ -45,7 +52,9 @@ class AppPreferencesRepository(
                 .coerceIn(0f, MockConfig.MAX_JITTER_RADIUS_METERS),
             mockNetworkProvider = prefs[KEY_MOCK_NETWORK] ?: true,
             photonBaseUrl = prefs[KEY_PHOTON_URL] ?: MockConfig.DEFAULT_PHOTON_BASE_URL,
-            mapStyleId = prefs[KEY_MAP_STYLE] ?: MapStyleOption.LIBERTY.id
+            mapStyleId = prefs[KEY_MAP_STYLE] ?: MapStyleOption.LIBERTY.id,
+            autoDarkMap = prefs[KEY_AUTO_DARK_MAP] ?: false,
+            coordinateFormatId = prefs[KEY_COORD_FORMAT] ?: CoordinateFormat.DECIMAL.id
         )
     }
 
@@ -55,6 +64,35 @@ class AppPreferencesRepository(
 
     val recentsFlow: Flow<List<SavedLocation>> = context.dataStore.data.map { prefs ->
         decodeLocations(prefs[KEY_RECENTS_JSON])
+    }
+
+    val lastMockedTargetFlow: Flow<LastMockedTarget?> = context.dataStore.data.map { prefs ->
+        val lat = prefs[KEY_LAST_MOCK_LAT]
+        val lon = prefs[KEY_LAST_MOCK_LON]
+        if (lat != null && lon != null) {
+            val point = GeoPoint(lat, lon)
+            if (point.isValid()) {
+                LastMockedTarget(
+                    point = point,
+                    label = prefs[KEY_LAST_MOCK_LABEL].orEmpty().ifBlank { point.formatCoordinates(5) }
+                )
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+    }
+
+    suspend fun getLastMockedTarget(): LastMockedTarget? = lastMockedTargetFlow.first()
+
+    suspend fun saveLastMockedTarget(point: GeoPoint, label: String) {
+        if (!point.isValid()) return
+        context.dataStore.edit { prefs ->
+            prefs[KEY_LAST_MOCK_LAT] = point.latitude
+            prefs[KEY_LAST_MOCK_LON] = point.longitude
+            prefs[KEY_LAST_MOCK_LABEL] = label.trim().ifEmpty { point.formatCoordinates(5) }
+        }
     }
 
     suspend fun updateConfig(config: MockConfig) {
@@ -69,6 +107,18 @@ class AppPreferencesRepository(
             prefs[KEY_MOCK_NETWORK] = config.mockNetworkProvider
             prefs[KEY_PHOTON_URL] = config.normalizedPhotonBaseUrl()
             prefs[KEY_MAP_STYLE] = config.mapStyle.id
+            prefs[KEY_AUTO_DARK_MAP] = config.autoDarkMap
+            prefs[KEY_COORD_FORMAT] = config.coordinateFormat.id
+        }
+    }
+
+    suspend fun replaceFavoritesAndRecents(
+        favorites: List<SavedLocation>,
+        recents: List<SavedLocation>
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_FAVORITES_JSON] = encodeLocations(favorites)
+            prefs[KEY_RECENTS_JSON] = encodeLocations(recents.take(MAX_RECENTS))
         }
     }
 
@@ -165,8 +215,13 @@ class AppPreferencesRepository(
         private val KEY_MOCK_NETWORK = booleanPreferencesKey("mock_network_provider")
         private val KEY_PHOTON_URL = stringPreferencesKey("photon_base_url")
         private val KEY_MAP_STYLE = stringPreferencesKey("map_style_id")
+        private val KEY_AUTO_DARK_MAP = booleanPreferencesKey("auto_dark_map")
+        private val KEY_COORD_FORMAT = stringPreferencesKey("coordinate_format_id")
         private val KEY_FAVORITES_JSON = stringPreferencesKey("favorites_json")
         private val KEY_RECENTS_JSON = stringPreferencesKey("recents_json")
+        private val KEY_LAST_MOCK_LAT = doublePreferencesKey("last_mock_lat")
+        private val KEY_LAST_MOCK_LON = doublePreferencesKey("last_mock_lon")
+        private val KEY_LAST_MOCK_LABEL = stringPreferencesKey("last_mock_label")
 
         const val DEDUPE_DISTANCE_METERS = 35.0
         private const val MAX_RECENTS = 25

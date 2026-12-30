@@ -8,5 +8,8 @@
     <string name="tracking_channel_name">GPS Tracking Service</string>
     <string name="tracking_channel_description">Shows when My GPS Location is recording a GPS tracking log.</string>
     <string name="tracking_notification_title">Recording GPS Track</string>
+    <string name="tracking_action_pause">Pause</string>
+    <string name="tracking_action_resume">Resume</string>
     <string name="tracking_action_stop">Stop &amp; Save</string>
+    <string name="qs_tile_label">Mock GPS</string>
 </resources>
