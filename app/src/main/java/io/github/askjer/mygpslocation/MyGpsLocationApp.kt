@@ -2,6 +2,7 @@ package io.github.askjer.mygpslocation
 
 import android.app.Application
 import io.github.askjer.mygpslocation.data.AppPreferencesRepository
+import io.github.askjer.mygpslocation.data.RecordsRepository
 import io.github.askjer.mygpslocation.network.AppUserAgent
 import io.github.askjer.mygpslocation.network.PhotonClient
 import okhttp3.OkHttpClient
@@ -14,6 +15,9 @@ class MyGpsLocationApp : Application() {
         private set
 
     lateinit var preferencesRepository: AppPreferencesRepository
+        private set
+
+    lateinit var recordsRepository: RecordsRepository
         private set
 
     lateinit var photonClient: PhotonClient
@@ -29,6 +33,7 @@ class MyGpsLocationApp : Application() {
         HttpRequestUtil.setOkHttpClient(okHttpClient)
 
         preferencesRepository = AppPreferencesRepository(this)
+        recordsRepository = RecordsRepository(this)
         photonClient = PhotonClient(okHttpClient)
     }
 }

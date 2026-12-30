@@ -7,10 +7,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.askjer.mygpslocation.MyGpsLocationApp
 import io.github.askjer.mygpslocation.data.AppPreferencesRepository
+import io.github.askjer.mygpslocation.data.MediaStorageHelper
+import io.github.askjer.mygpslocation.export.HtmlReportExporter
 import io.github.askjer.mygpslocation.gpx.GpxParser
 import io.github.askjer.mygpslocation.gpx.GpxRoute
+import io.github.askjer.mygpslocation.gpx.GpxWaypoint
 import io.github.askjer.mygpslocation.location.DeviceLocationReader
 import io.github.askjer.mygpslocation.location.GeoMovementMath
+import io.github.askjer.mygpslocation.location.GpsTrackingService
+import io.github.askjer.mygpslocation.location.GpsTrackingState
+import io.github.askjer.mygpslocation.location.GpsTrackingStateHolder
 import io.github.askjer.mygpslocation.location.MockLocationChecker
 import io.github.askjer.mygpslocation.location.MockLocationService
 import io.github.askjer.mygpslocation.location.MockLocationState
@@ -19,10 +25,15 @@ import io.github.askjer.mygpslocation.location.MockMode
 import io.github.askjer.mygpslocation.location.MockMotionController
 import io.github.askjer.mygpslocation.location.MockSetupStatus
 import io.github.askjer.mygpslocation.location.MovementSpeedPreset
+import io.github.askjer.mygpslocation.map.MapSnapshotGenerator
 import io.github.askjer.mygpslocation.model.GeoPoint
 import io.github.askjer.mygpslocation.model.GeocodingResult
+import io.github.askjer.mygpslocation.model.LocationTagRecord
+import io.github.askjer.mygpslocation.model.MapStyleOption
 import io.github.askjer.mygpslocation.model.MockConfig
 import io.github.askjer.mygpslocation.model.SavedLocation
+import io.github.askjer.mygpslocation.model.TrackingLog
+import io.github.askjer.mygpslocation.ui.components.LocationTagDraft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -32,6 +43,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 data class CameraMoveRequest(
     val requestId: Long,
@@ -41,8 +53,14 @@ data class CameraMoveRequest(
     val durationMs: Int = 650
 )
 
+data class PendingHtmlExport(
+    val suggestedFileName: String,
+    val htmlContent: String
+)
+
 data class MainUiState(
     val selectedPoint: GeoPoint = GeoPoint(0.0, 0.0),
+    val currentMapZoom: Double = LocationTagRecord.DEFAULT_TAG_ZOOM,
     val hasPositionedMap: Boolean = false,
     val selectedLabel: String = "Pan or search to choose a location",
     val selectedSubtitle: String = "",
@@ -52,9 +70,12 @@ data class MainUiState(
     val hasLocationPermission: Boolean = false,
     val setupStatus: MockSetupStatus = MockSetupStatus.MOCK_APP_NOT_SELECTED,
     val mockState: MockLocationState = MockLocationState(),
+    val trackingState: GpsTrackingState = GpsTrackingState(),
     val config: MockConfig = MockConfig(),
     val favorites: List<SavedLocation> = emptyList(),
     val recents: List<SavedLocation> = emptyList(),
+    val locationTags: List<LocationTagRecord> = emptyList(),
+    val trackingLogs: List<TrackingLog> = emptyList(),
     val searchQuery: String = "",
     val searchResults: List<GeocodingResult> = emptyList(),
     val isSearching: Boolean = false,
@@ -67,10 +88,16 @@ data class MainUiState(
     val gpxLooping: Boolean = false,
     val showDevOptionsDialog: Boolean = false,
     val showSavedLocationsSheet: Boolean = false,
+    val savedLocationsInitialTab: Int = 0,
     val showSettingsSheet: Boolean = false,
     val showGpxSheet: Boolean = false,
     val showLicensesDialog: Boolean = false,
     val showSaveFavoriteDialog: Boolean = false,
+    val tagDraft: LocationTagDraft? = null,
+    val showTagZoomPrompt: Boolean = false,
+    val viewingTagId: String? = null,
+    val viewingTrackId: String? = null,
+    val isExportingHtml: Boolean = false,
     val photonTestStatus: String? = null,
     val isTestingPhoton: Boolean = false,
     val snackbarMessage: String? = null
@@ -79,12 +106,19 @@ data class MainUiState(
         get() = hasPositionedMap && favorites.any {
             it.point.distanceMetersTo(selectedPoint) < AppPreferencesRepository.DEDUPE_DISTANCE_METERS
         }
+
+    val viewingTag: LocationTagRecord?
+        get() = viewingTagId?.let { id -> locationTags.firstOrNull { it.id == id } }
+
+    val viewingTrack: TrackingLog?
+        get() = viewingTrackId?.let { id -> trackingLogs.firstOrNull { it.id == id } }
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as MyGpsLocationApp
     private val repository = app.preferencesRepository
+    private val recordsRepository = app.recordsRepository
     private val photonClient = app.photonClient
 
     private val _uiState = MutableStateFlow(
@@ -102,6 +136,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var searchJob: Job? = null
     private var reverseJob: Job? = null
     private var locateJob: Job? = null
+    private var pendingHtmlForSave: PendingHtmlExport? = null
 
     init {
         observeFlows()
@@ -122,6 +157,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.recentsFlow.collect { recents ->
                 _uiState.update { it.copy(recents = recents) }
+            }
+        }
+        viewModelScope.launch {
+            recordsRepository.locationTagsFlow.collect { tags ->
+                _uiState.update { it.copy(locationTags = tags) }
+            }
+        }
+        viewModelScope.launch {
+            recordsRepository.trackingLogsFlow.collect { logs ->
+                _uiState.update { it.copy(trackingLogs = logs) }
+            }
+        }
+        viewModelScope.launch {
+            GpsTrackingStateHolder.state.collect { trackState ->
+                val completed = trackState.completedLogEvent
+                _uiState.update { current ->
+                    current.copy(
+                        trackingState = trackState,
+                        viewingTrackId = completed?.id ?: current.viewingTrackId,
+                        snackbarMessage = trackState.errorMessage
+                            ?: if (completed != null) {
+                                "Saved tracking log (${GeoMovementMath.formatDistance(completed.totalDistanceMeters)})"
+                            } else {
+                                current.snackbarMessage
+                            }
+                    )
+                }
+                if (completed != null) {
+                    GpsTrackingStateHolder.consumeCompletedLog()
+                }
+                if (trackState.errorMessage != null) {
+                    GpsTrackingStateHolder.clearError()
+                }
             }
         }
         viewModelScope.launch {
@@ -213,7 +281,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 centerOnRealDeviceLocation(userTriggered = false)
             }
         } else {
-            showSnackbar("Location permission was denied. Grant it to center on your real location or emulate GPS.")
+            showSnackbar("Location permission was denied. Grant it to center on your real location, track GPS, or emulate GPS.")
         }
     }
 
@@ -277,7 +345,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         scheduleReverseGeocode(point, debounceMs = 150L)
     }
 
-    fun onMapCameraSettled(point: GeoPoint, userGesture: Boolean) {
+    fun onMapCameraSettled(point: GeoPoint, zoom: Double, userGesture: Boolean) {
+        _uiState.update {
+            it.copy(
+                currentMapZoom = zoom.coerceIn(
+                    LocationTagRecord.MIN_TAG_ZOOM,
+                    LocationTagRecord.MAX_TAG_ZOOM
+                )
+            )
+        }
         if (!userGesture) return
         userManuallyPositioned = true
         _uiState.update {
@@ -304,6 +380,454 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         scheduleReverseGeocode(point, debounceMs = 250L)
     }
+
+    // --- GPS Tracking ---
+
+    fun toggleGpsTracking() {
+        val currentlyTracking = _uiState.value.trackingState.isTracking
+        if (currentlyTracking) {
+            GpsTrackingService.stop(app)
+        } else {
+            if (!DeviceLocationReader.hasLocationPermission(app)) {
+                showSnackbar("Location permission is required to record a GPS track.")
+                return
+            }
+            GpsTrackingService.start(app)
+            showSnackbar("GPS tracking started")
+        }
+    }
+
+    fun openTrackingLogDetail(log: TrackingLog) {
+        _uiState.update { it.copy(viewingTrackId = log.id) }
+    }
+
+    fun closeTrackingLogDetail() {
+        _uiState.update { it.copy(viewingTrackId = null) }
+    }
+
+    fun updateTrackingLogDetails(log: TrackingLog, title: String, notes: String) {
+        viewModelScope.launch {
+            recordsRepository.upsertTrackingLog(log.copy(title = title, notes = notes))
+            showSnackbar("Tracking log updated")
+        }
+    }
+
+    fun deleteTrackingLog(id: String) {
+        viewModelScope.launch {
+            recordsRepository.deleteTrackingLog(id)
+            _uiState.update { current ->
+                current.copy(viewingTrackId = if (current.viewingTrackId == id) null else current.viewingTrackId)
+            }
+            showSnackbar("Tracking log deleted")
+        }
+    }
+
+    fun loadTrackingLogAsGpxRoute(log: TrackingLog) {
+        if (log.points.size < 2) {
+            showSnackbar("Need at least 2 points to replay as a GPX route.")
+            return
+        }
+        val route = GpxRoute(
+            name = log.title,
+            waypoints = log.points.map { GpxWaypoint(it.toGeoPoint(), it.altitudeMeters) },
+            totalDistanceMeters = log.totalDistanceMeters
+        )
+        applyLoadedRoute(route)
+        _uiState.update { it.copy(viewingTrackId = null, showGpxSheet = true) }
+    }
+
+    // --- Location Tagging (Notes, Photos & Save-Time Map Zoom Prompt) ---
+
+    fun openNewLocationTagEditor() {
+        val state = _uiState.value
+        val point = when {
+            state.hasPositionedMap && state.selectedPoint.isValid() -> state.selectedPoint
+            state.realDeviceLocation != null -> state.realDeviceLocation
+            else -> GeoPoint(0.0, 0.0)
+        }
+        val defaultTitle = state.selectedLabel.takeIf {
+            it.isNotBlank() && it != "Pan or search to choose a location"
+        } ?: point.formatCoordinates(5)
+
+        _uiState.update {
+            it.copy(
+                tagDraft = LocationTagDraft(
+                    title = defaultTitle,
+                    addressSubtitle = state.selectedSubtitle,
+                    point = point,
+                    altitudeMeters = if (state.mockState.isMocking) state.config.altitudeMeters else null,
+                    accuracyMeters = if (state.mockState.isMocking) state.config.accuracyMeters else null,
+                    mapZoomLevel = state.currentMapZoom.coerceIn(
+                        LocationTagRecord.MIN_TAG_ZOOM,
+                        LocationTagRecord.MAX_TAG_ZOOM
+                    )
+                ),
+                showTagZoomPrompt = false
+            )
+        }
+    }
+
+    fun openEditLocationTag(record: LocationTagRecord) {
+        _uiState.update {
+            it.copy(
+                viewingTagId = null,
+                tagDraft = LocationTagDraft(
+                    editingId = record.id,
+                    title = record.title,
+                    addressSubtitle = record.addressSubtitle,
+                    notes = record.notes,
+                    point = record.point,
+                    altitudeMeters = record.altitudeMeters,
+                    accuracyMeters = record.accuracyMeters,
+                    mapZoomLevel = record.mapZoomLevel,
+                    photos = record.photos,
+                    createdAtMs = record.createdAtMs
+                ),
+                showTagZoomPrompt = false
+            )
+        }
+    }
+
+    fun updateTagDraftTitle(title: String) {
+        _uiState.update { state ->
+            state.copy(tagDraft = state.tagDraft?.copy(title = title))
+        }
+    }
+
+    fun updateTagDraftNotes(notes: String) {
+        _uiState.update { state ->
+            state.copy(tagDraft = state.tagDraft?.copy(notes = notes))
+        }
+    }
+
+    fun snapTagDraftToCurrentGps() {
+        viewModelScope.launch {
+            val activeMock = MockLocationStateHolder.state.value
+            val gpsPoint = if (activeMock.isMocking && activeMock.activeTarget != null) {
+                activeMock.activeTarget
+            } else {
+                DeviceLocationReader.requestFreshLocation(app, timeoutMs = 6_000L)
+                    ?: DeviceLocationReader.getBestLastKnownLocation(app)
+            }
+
+            if (gpsPoint == null) {
+                showSnackbar("Could not get a current GPS fix right now.")
+                return@launch
+            }
+
+            _uiState.update { state ->
+                state.copy(tagDraft = state.tagDraft?.copy(point = gpsPoint))
+            }
+
+            val reverse = photonClient.reverse(gpsPoint, _uiState.value.config.normalizedPhotonBaseUrl())
+            reverse.getOrNull()?.let { geocoded ->
+                _uiState.update { state ->
+                    val draft = state.tagDraft ?: return@update state
+                    state.copy(
+                        tagDraft = draft.copy(
+                            title = if (draft.title.isBlank() || GeoPoint.parseCoordinates(draft.title) != null) {
+                                geocoded.displayName
+                            } else {
+                                draft.title
+                            },
+                            addressSubtitle = geocoded.subtitle
+                        )
+                    )
+                }
+            }
+            showSnackbar("Updated coordinates to current GPS position")
+        }
+    }
+
+    fun attachPhotoFromUri(uri: Uri, cleanupFile: java.io.File? = null) {
+        viewModelScope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                try {
+                    MediaStorageHelper.importPhotoFromUri(app, uri)
+                } finally {
+                    try {
+                        cleanupFile?.delete()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            if (imported != null) {
+                _uiState.update { state ->
+                    val draft = state.tagDraft ?: return@update state
+                    state.copy(tagDraft = draft.copy(photos = draft.photos + imported))
+                }
+            } else {
+                showSnackbar("Could not read selected photo.")
+            }
+        }
+    }
+
+    fun removePhotoFromTagDraft(photoId: String) {
+        val draft = _uiState.value.tagDraft ?: return
+        val removed = draft.photos.firstOrNull { it.id == photoId }
+        _uiState.update { state ->
+            state.copy(
+                tagDraft = state.tagDraft?.copy(
+                    photos = state.tagDraft.photos.filterNot { it.id == photoId }
+                )
+            )
+        }
+        // Only delete immediately if this photo is not saved on an existing persisted record.
+        if (removed != null && draft.editingId == null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                MediaStorageHelper.deletePhotoFile(app, removed.fileName)
+            }
+        }
+    }
+
+    fun proceedToTagZoomPrompt() {
+        val draft = _uiState.value.tagDraft ?: return
+        if (!draft.point.isValid()) {
+            showSnackbar("Choose a valid location before saving.")
+            return
+        }
+        _uiState.update { it.copy(showTagZoomPrompt = true) }
+    }
+
+    fun backFromTagZoomPrompt() {
+        _uiState.update { it.copy(showTagZoomPrompt = false) }
+    }
+
+    fun cancelTagEditor() {
+        val draft = _uiState.value.tagDraft
+        _uiState.update { it.copy(tagDraft = null, showTagZoomPrompt = false) }
+        if (draft != null && draft.editingId == null && draft.photos.isNotEmpty()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                draft.photos.forEach { MediaStorageHelper.deletePhotoFile(app, it.fileName) }
+            }
+        }
+    }
+
+    fun confirmSaveLocationTag(chosenZoomLevel: Double) {
+        val draft = _uiState.value.tagDraft ?: return
+        val clampedZoom = chosenZoomLevel.coerceIn(
+            LocationTagRecord.MIN_TAG_ZOOM,
+            LocationTagRecord.MAX_TAG_ZOOM
+        )
+        val now = System.currentTimeMillis()
+        val id = draft.editingId ?: UUID.randomUUID().toString()
+        val styleOption = _uiState.value.config.mapStyle
+        val record = LocationTagRecord(
+            id = id,
+            title = draft.title.trim().ifEmpty { draft.point.formatCoordinates(5) },
+            addressSubtitle = draft.addressSubtitle.trim(),
+            notes = draft.notes.trim(),
+            point = draft.point,
+            altitudeMeters = draft.altitudeMeters,
+            accuracyMeters = draft.accuracyMeters,
+            mapZoomLevel = clampedZoom,
+            mapStyleId = styleOption.id,
+            photos = draft.photos,
+            createdAtMs = draft.createdAtMs,
+            updatedAtMs = now
+        )
+
+        _uiState.update {
+            it.copy(
+                tagDraft = null,
+                showTagZoomPrompt = false,
+                viewingTagId = record.id
+            )
+        }
+
+        viewModelScope.launch {
+            recordsRepository.upsertLocationTag(record)
+            showSnackbar("Saved location record \"${record.title}\" (Zoom ${String.format(java.util.Locale.US, "%.1f", clampedZoom)})")
+
+            // Capture crisp OpenFreeMap snapshot at the exact saved zoom level for HTML exports.
+            val bitmap = MapSnapshotGenerator.captureLocationTagSnapshot(
+                context = app,
+                point = record.point,
+                zoomLevel = clampedZoom,
+                styleUri = styleOption.styleUri
+            )
+            if (bitmap != null) {
+                val fileName = "tag_${record.id}.png"
+                withContext(Dispatchers.IO) {
+                    MediaStorageHelper.saveMapSnapshot(app, fileName, bitmap)
+                }
+                bitmap.recycle()
+                recordsRepository.updateLocationTagSnapshot(record.id, fileName)
+            }
+        }
+    }
+
+    fun openLocationTagDetail(record: LocationTagRecord) {
+        _uiState.update { it.copy(viewingTagId = record.id) }
+    }
+
+    fun closeLocationTagDetail() {
+        _uiState.update { it.copy(viewingTagId = null) }
+    }
+
+    fun jumpToLocationTagOnMap(record: LocationTagRecord) {
+        userManuallyPositioned = true
+        reverseJob?.cancel()
+        _uiState.update {
+            it.copy(
+                viewingTagId = null,
+                selectedPoint = record.point,
+                hasPositionedMap = true,
+                selectedLabel = record.title,
+                selectedSubtitle = record.addressSubtitle,
+                isReverseGeocoding = false,
+                cameraMoveEvent = nextCameraMove(
+                    target = record.point,
+                    zoom = record.mapZoomLevel,
+                    animate = true
+                )
+            )
+        }
+    }
+
+    fun deleteLocationTag(id: String) {
+        viewModelScope.launch {
+            recordsRepository.deleteLocationTag(id)
+            _uiState.update { current ->
+                current.copy(viewingTagId = if (current.viewingTagId == id) null else current.viewingTagId)
+            }
+            showSnackbar("Location record deleted")
+        }
+    }
+
+    // --- Single-File HTML Export & Share ---
+
+    fun prepareLocationTagHtmlExport(
+        record: LocationTagRecord,
+        onReadyForSaveFile: ((suggestedFileName: String) -> Unit)? = null,
+        onReadyForShareUri: ((uri: Uri, subject: String) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isExportingHtml = true) }
+            val styleUri = MapStyleOption.fromId(record.mapStyleId).styleUri
+
+            // Ensure an up-to-date map snapshot exists at the user's chosen zoom level.
+            var snapshotFile = record.mapSnapshotFileName?.let {
+                MediaStorageHelper.snapshotFile(app, it)
+            }
+            if (snapshotFile == null || !snapshotFile.isFile) {
+                val bitmap = MapSnapshotGenerator.captureLocationTagSnapshot(
+                    context = app,
+                    point = record.point,
+                    zoomLevel = record.mapZoomLevel,
+                    styleUri = styleUri
+                )
+                if (bitmap != null) {
+                    val fileName = "tag_${record.id}.png"
+                    snapshotFile = withContext(Dispatchers.IO) {
+                        MediaStorageHelper.saveMapSnapshot(app, fileName, bitmap)
+                    }
+                    bitmap.recycle()
+                    recordsRepository.updateLocationTagSnapshot(record.id, fileName)
+                }
+            }
+
+            val html = withContext(Dispatchers.IO) {
+                val mapDataUri = MediaStorageHelper.fileToDataUri(snapshotFile, "image/png")
+                val embeddedPhotos = record.photos.mapNotNull { photo ->
+                    val dataUri = MediaStorageHelper.fileToDataUri(
+                        MediaStorageHelper.photoFile(app, photo.fileName),
+                        "image/jpeg"
+                    )
+                    if (dataUri != null) photo to dataUri else null
+                }
+                HtmlReportExporter.buildLocationRecordHtml(
+                    record = record,
+                    mapSnapshotDataUri = mapDataUri,
+                    photosWithDataUris = embeddedPhotos
+                )
+            }
+
+            val baseName = MediaStorageHelper.sanitizeFileName(record.title, "location_record")
+            _uiState.update { it.copy(isExportingHtml = false) }
+
+            if (onReadyForSaveFile != null) {
+                pendingHtmlForSave = PendingHtmlExport(baseName, html)
+                onReadyForSaveFile("$baseName.html")
+            } else if (onReadyForShareUri != null) {
+                val shareUri = withContext(Dispatchers.IO) {
+                    MediaStorageHelper.writeExportHtmlForSharing(app, baseName, html)
+                }
+                onReadyForShareUri(shareUri, record.title)
+            }
+        }
+    }
+
+    fun prepareTrackingLogHtmlExport(
+        log: TrackingLog,
+        onReadyForSaveFile: ((suggestedFileName: String) -> Unit)? = null,
+        onReadyForShareUri: ((uri: Uri, subject: String) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isExportingHtml = true) }
+            val styleUri = _uiState.value.config.mapStyle.styleUri
+
+            var snapshotFile = log.mapSnapshotFileName?.let {
+                MediaStorageHelper.snapshotFile(app, it)
+            }
+            if (snapshotFile == null || !snapshotFile.isFile) {
+                val bitmap = MapSnapshotGenerator.captureTrackingLogSnapshot(
+                    context = app,
+                    points = log.points,
+                    styleUri = styleUri
+                )
+                if (bitmap != null) {
+                    val fileName = "track_${log.id}.png"
+                    snapshotFile = withContext(Dispatchers.IO) {
+                        MediaStorageHelper.saveMapSnapshot(app, fileName, bitmap)
+                    }
+                    bitmap.recycle()
+                    recordsRepository.updateTrackingLogSnapshot(log.id, fileName)
+                }
+            }
+
+            val html = withContext(Dispatchers.IO) {
+                val mapDataUri = MediaStorageHelper.fileToDataUri(snapshotFile, "image/png")
+                HtmlReportExporter.buildTrackingLogHtml(
+                    log = log,
+                    mapSnapshotDataUri = mapDataUri
+                )
+            }
+
+            val baseName = MediaStorageHelper.sanitizeFileName(log.title, "gps_tracking_log")
+            _uiState.update { it.copy(isExportingHtml = false) }
+
+            if (onReadyForSaveFile != null) {
+                pendingHtmlForSave = PendingHtmlExport(baseName, html)
+                onReadyForSaveFile("$baseName.html")
+            } else if (onReadyForShareUri != null) {
+                val shareUri = withContext(Dispatchers.IO) {
+                    MediaStorageHelper.writeExportHtmlForSharing(app, baseName, html)
+                }
+                onReadyForShareUri(shareUri, log.title)
+            }
+        }
+    }
+
+    fun writePendingHtmlToUri(destUri: Uri) {
+        val pending = pendingHtmlForSave ?: return
+        pendingHtmlForSave = null
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    app.contentResolver.openOutputStream(destUri)?.use { out ->
+                        out.write(pending.htmlContent.toByteArray(Charsets.UTF_8))
+                    } ?: error("Unable to open destination file.")
+                }
+            }
+            result.fold(
+                onSuccess = { showSnackbar("Exported self-contained HTML file") },
+                onFailure = { err -> showSnackbar("HTML export failed: ${err.message ?: "Write error"}") }
+            )
+        }
+    }
+
+    // --- Search & Reverse Geocoding ---
 
     fun onSearchQueryChanged(query: String) {
         _uiState.update { it.copy(searchQuery = query, searchError = null) }
@@ -460,6 +984,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // --- GPS Mocking, Joystick & GPX ---
+
     fun startOrUpdateMocking(): Boolean {
         val state = _uiState.value
         val status = MockLocationChecker.getSetupStatus(app)
@@ -481,7 +1007,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return false
         }
 
-        // Switching to a manual pin cancels active GPX playback while keeping the loaded route.
         MockMotionController.stopRoutePlayback(keepLoadedRoute = true)
 
         val label = state.selectedLabel.takeIf {
@@ -508,8 +1033,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showSnackbar("GPS emulation stopped. Device GPS restored.")
     }
 
-    // --- Virtual Joystick ---
-
     fun toggleJoystickOverlay() {
         val current = _uiState.value
         if (current.isJoystickVisible) {
@@ -518,7 +1041,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        // If not mocking yet, start mocking at the currently selected spot automatically.
         if (!current.mockState.isMocking) {
             val started = startOrUpdateMocking()
             if (!started) return
@@ -546,8 +1068,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val input = MockMotionController.getJoystickInput()
         MockMotionController.updateJoystick(input.east, input.north, clamped)
     }
-
-    // --- GPX Route Import & Playback ---
 
     fun importGpxFromUri(uri: Uri) {
         viewModelScope.launch {
@@ -789,6 +1309,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         } else {
             _uiState.update { it.copy(showDevOptionsDialog = false) }
+        }
+    }
+
+    fun openLibrarySheet(initialTab: Int = 0) {
+        _uiState.update {
+            it.copy(
+                showSavedLocationsSheet = true,
+                savedLocationsInitialTab = initialTab
+            )
         }
     }
 

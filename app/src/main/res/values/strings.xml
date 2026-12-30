@@ -5,4 +5,8 @@
     <string name="notification_channel_description">Shows when My GPS Location is actively emulating a GPS position.</string>
     <string name="notification_title_active">GPS Emulation Active</string>
     <string name="notification_action_stop">Stop</string>
+    <string name="tracking_channel_name">GPS Tracking Service</string>
+    <string name="tracking_channel_description">Shows when My GPS Location is recording a GPS tracking log.</string>
+    <string name="tracking_notification_title">Recording GPS Track</string>
+    <string name="tracking_action_stop">Stop &amp; Save</string>
 </resources>

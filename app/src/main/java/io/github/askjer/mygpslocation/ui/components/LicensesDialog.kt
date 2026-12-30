@@ -64,7 +64,7 @@ private val AttributionEntries = listOf(
     LicenseEntry(
         name = "AndroidX, Jetpack Compose & Material 3",
         license = "Apache License 2.0",
-        summary = "Core Android Jetpack UI, Lifecycle, Activity, and DataStore libraries.",
+        summary = "Core Android Jetpack UI, Lifecycle, Activity, DataStore, and ExifInterface libraries.",
         url = "https://developer.android.com/jetpack"
     ),
     LicenseEntry(

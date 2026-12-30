@@ -1,8 +1,10 @@
 package io.github.askjer.mygpslocation
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -12,15 +14,19 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import io.github.askjer.mygpslocation.data.MediaStorageHelper
 import io.github.askjer.mygpslocation.location.DeviceLocationReader
 import io.github.askjer.mygpslocation.ui.MainScreen
 import io.github.askjer.mygpslocation.ui.MainViewModel
 import io.github.askjer.mygpslocation.ui.theme.MyGpsLocationTheme
+import java.io.File
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
     private var pendingAfterNotificationAction: (() -> Unit)? = null
+    private var pendingCameraFile: File? = null
+    private var pendingCameraUri: Uri? = null
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -33,7 +39,6 @@ class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        // Proceed even if notification permission is denied; foreground service still runs.
         val action = pendingAfterNotificationAction
         pendingAfterNotificationAction = null
         action?.invoke()
@@ -44,6 +49,39 @@ class MainActivity : ComponentActivity() {
     ) { uri ->
         if (uri != null) {
             viewModel.importGpxFromUri(uri)
+        }
+    }
+
+    private val takePictureLauncher = registerForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri
+        val file = pendingCameraFile
+        pendingCameraUri = null
+        pendingCameraFile = null
+        if (success && uri != null) {
+            viewModel.attachPhotoFromUri(uri, cleanupFile = file)
+        } else {
+            try {
+                file?.delete()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private val pickGalleryPhotoLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.attachPhotoFromUri(uri)
+        }
+    }
+
+    private val createHtmlDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/html")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.writePendingHtmlToUri(uri)
         }
     }
 
@@ -75,6 +113,14 @@ class MainActivity : ComponentActivity() {
                                 "*/*"
                             )
                         )
+                    },
+                    onTakeTagPhoto = { launchCameraCapture() },
+                    onPickTagGalleryPhoto = { pickGalleryPhotoLauncher.launch("image/*") },
+                    onSaveHtmlDocument = { suggestedName ->
+                        createHtmlDocumentLauncher.launch(suggestedName)
+                    },
+                    onShareHtmlFile = { uri, subject ->
+                        launchHtmlShareSheet(uri, subject)
                     }
                 )
             }
@@ -84,6 +130,28 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshSystemStatus()
+    }
+
+    private fun launchCameraCapture() {
+        try {
+            val (file, uri) = MediaStorageHelper.createCameraCaptureTarget(this)
+            pendingCameraFile = file
+            pendingCameraUri = uri
+            takePictureLauncher.launch(uri)
+        } catch (_: Exception) {
+            pendingCameraFile = null
+            pendingCameraUri = null
+        }
+    }
+
+    private fun launchHtmlShareSheet(uri: Uri, subject: String) {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/html"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(shareIntent, "Share HTML Report"))
     }
 
     private fun requestLocationPermissions() {

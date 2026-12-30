@@ -43,6 +43,7 @@ All bundled software dependencies use permissive licenses (BSD 2-Clause, Apache 
 | **AndroidX Lifecycle** | `androidx.lifecycle:lifecycle-*` | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | **AndroidX Jetpack Compose & Material 3** | `androidx.compose:*` | Apache-2.0 | https://developer.android.com/jetpack/compose |
 | **AndroidX DataStore** | `androidx.datastore:datastore-preferences` | Apache-2.0 | https://developer.android.com/topic/libraries/architecture/datastore |
+| **AndroidX ExifInterface** | `androidx.exifinterface:exifinterface` | Apache-2.0 | https://developer.android.com/jetpack/androidx/releases/exifinterface |
 | **JUnit 4** *(unit tests only, not packaged in APK)* | `junit:junit` | EPL-1.0 | https://junit.org/junit4/ |
 
 ---
