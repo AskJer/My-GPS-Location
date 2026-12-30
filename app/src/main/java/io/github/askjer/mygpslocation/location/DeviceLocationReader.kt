@@ -17,6 +17,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
+data class DeviceLocationFix(
+    val point: GeoPoint,
+    val altitudeMeters: Double? = null,
+    val accuracyMeters: Float? = null
+)
+
 /**
  * Reads the Android device's real location using standard AOSP LocationManager
  * (100% FOSS, zero Google Play Services dependencies).
@@ -36,7 +42,11 @@ object DeviceLocationReader {
     }
 
     @SuppressLint("MissingPermission")
-    fun getBestLastKnownLocation(context: Context): GeoPoint? {
+    fun getBestLastKnownLocation(context: Context): GeoPoint? =
+        getBestLastKnownFix(context)?.point
+
+    @SuppressLint("MissingPermission")
+    fun getBestLastKnownFix(context: Context): DeviceLocationFix? {
         if (!hasLocationPermission(context)) return null
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return null
@@ -67,14 +77,20 @@ object DeviceLocationReader {
             }
         }
 
-        return best?.toGeoPoint()
+        return best?.toDeviceFix()
     }
 
     @SuppressLint("MissingPermission")
     suspend fun requestFreshLocation(
         context: Context,
         timeoutMs: Long = 8_000L
-    ): GeoPoint? {
+    ): GeoPoint? = requestFreshFix(context, timeoutMs)?.point
+
+    @SuppressLint("MissingPermission")
+    suspend fun requestFreshFix(
+        context: Context,
+        timeoutMs: Long = 8_000L
+    ): DeviceLocationFix? {
         if (!hasLocationPermission(context)) return null
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return null
@@ -109,7 +125,7 @@ object DeviceLocationReader {
         context: Context,
         locationManager: LocationManager,
         providers: List<String>
-    ): GeoPoint? = suspendCancellableCoroutine { continuation ->
+    ): DeviceLocationFix? = suspendCancellableCoroutine { continuation ->
         val signals = mutableListOf<CancellationSignal>()
         var remaining = providers.size
 
@@ -136,7 +152,7 @@ object DeviceLocationReader {
                     if (!continuation.isActive) return@getCurrentLocation
                     if (location != null && !isLocationMocked(location)) {
                         cancelAll()
-                        continuation.resume(location.toGeoPoint())
+                        continuation.resume(location.toDeviceFix())
                     } else {
                         remaining -= 1
                         if (remaining <= 0 && continuation.isActive) {
@@ -157,13 +173,13 @@ object DeviceLocationReader {
     private suspend fun requestFreshLocationLegacy(
         locationManager: LocationManager,
         providers: List<String>
-    ): GeoPoint? = suspendCancellableCoroutine { continuation ->
+    ): DeviceLocationFix? = suspendCancellableCoroutine { continuation ->
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
                 if (!continuation.isActive) return
                 if (!isLocationMocked(location)) {
                     locationManager.removeUpdates(this)
-                    continuation.resume(location.toGeoPoint())
+                    continuation.resume(location.toDeviceFix())
                 }
             }
 
@@ -234,8 +250,13 @@ object DeviceLocationReader {
         }
     }
 
-    private fun Location.toGeoPoint(): GeoPoint? {
+    private fun Location.toDeviceFix(): DeviceLocationFix? {
         val point = GeoPoint(latitude = latitude, longitude = longitude)
-        return point.takeIf { it.isValid() }
+        if (!point.isValid()) return null
+        return DeviceLocationFix(
+            point = point,
+            altitudeMeters = if (hasAltitude()) altitude else null,
+            accuracyMeters = if (hasAccuracy()) accuracy else null
+        )
     }
 }

@@ -449,14 +449,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             it.isNotBlank() && it != "Pan or search to choose a location"
         } ?: point.formatCoordinates(5)
 
+        val lastRealFix = if (!state.mockState.isMocking) {
+            DeviceLocationReader.getBestLastKnownFix(app)
+        } else {
+            null
+        }
+        val useRealFixMeta = lastRealFix != null && lastRealFix.point.distanceMetersTo(point) < 50.0
+
         _uiState.update {
             it.copy(
                 tagDraft = LocationTagDraft(
                     title = defaultTitle,
                     addressSubtitle = state.selectedSubtitle,
                     point = point,
-                    altitudeMeters = if (state.mockState.isMocking) state.config.altitudeMeters else null,
-                    accuracyMeters = if (state.mockState.isMocking) state.config.accuracyMeters else null,
+                    altitudeMeters = when {
+                        state.mockState.isMocking -> state.config.altitudeMeters
+                        useRealFixMeta -> lastRealFix.altitudeMeters
+                        else -> null
+                    },
+                    accuracyMeters = when {
+                        state.mockState.isMocking -> state.config.accuracyMeters
+                        useRealFixMeta -> lastRealFix.accuracyMeters
+                        else -> null
+                    },
                     mapZoomLevel = state.currentMapZoom.coerceIn(
                         LocationTagRecord.MIN_TAG_ZOOM,
                         LocationTagRecord.MAX_TAG_ZOOM
@@ -503,23 +518,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun snapTagDraftToCurrentGps() {
         viewModelScope.launch {
             val activeMock = MockLocationStateHolder.state.value
-            val gpsPoint = if (activeMock.isMocking && activeMock.activeTarget != null) {
-                activeMock.activeTarget
+            val gpsFix = if (activeMock.isMocking && activeMock.activeTarget != null) {
+                io.github.askjer.mygpslocation.location.DeviceLocationFix(
+                    point = activeMock.activeTarget,
+                    altitudeMeters = _uiState.value.config.altitudeMeters,
+                    accuracyMeters = _uiState.value.config.accuracyMeters
+                )
             } else {
-                DeviceLocationReader.requestFreshLocation(app, timeoutMs = 6_000L)
-                    ?: DeviceLocationReader.getBestLastKnownLocation(app)
+                DeviceLocationReader.requestFreshFix(app, timeoutMs = 6_000L)
+                    ?: DeviceLocationReader.getBestLastKnownFix(app)
             }
 
-            if (gpsPoint == null) {
+            if (gpsFix == null) {
                 showSnackbar("Could not get a current GPS fix right now.")
                 return@launch
             }
 
             _uiState.update { state ->
-                state.copy(tagDraft = state.tagDraft?.copy(point = gpsPoint))
+                state.copy(
+                    tagDraft = state.tagDraft?.copy(
+                        point = gpsFix.point,
+                        altitudeMeters = gpsFix.altitudeMeters,
+                        accuracyMeters = gpsFix.accuracyMeters
+                    )
+                )
             }
 
-            val reverse = photonClient.reverse(gpsPoint, _uiState.value.config.normalizedPhotonBaseUrl())
+            val reverse = photonClient.reverse(gpsFix.point, _uiState.value.config.normalizedPhotonBaseUrl())
             reverse.getOrNull()?.let { geocoded ->
                 _uiState.update { state ->
                     val draft = state.tagDraft ?: return@update state
@@ -636,6 +661,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                MediaStorageHelper.applyRecordExifToAllPhotos(app, record)
+            }
             recordsRepository.upsertLocationTag(record)
             showSnackbar("Saved location record \"${record.title}\" (Zoom ${String.format(java.util.Locale.US, "%.1f", clampedZoom)})")
 
@@ -728,6 +756,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val html = withContext(Dispatchers.IO) {
+                MediaStorageHelper.applyRecordExifToAllPhotos(app, record)
                 val mapDataUri = MediaStorageHelper.fileToDataUri(snapshotFile, "image/png")
                 val embeddedPhotos = record.photos.mapNotNull { photo ->
                     val dataUri = MediaStorageHelper.fileToDataUri(

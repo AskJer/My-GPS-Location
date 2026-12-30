@@ -9,6 +9,7 @@ import android.util.Base64
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import io.github.askjer.mygpslocation.model.LocationTagPhoto
+import io.github.askjer.mygpslocation.model.LocationTagRecord
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -65,19 +66,23 @@ object MediaStorageHelper {
 
     /**
      * Copies, EXIF-rotates, and downscales an image from a camera capture or gallery URI
-     * into app-private storage so records remain self-contained and compact for HTML export.
+     * into app-private storage while preserving original camera EXIF metadata so records
+     * remain self-contained and retain readable EXIF when saved from exported HTML files.
      */
     fun importPhotoFromUri(context: Context, sourceUri: Uri): LocationTagPhoto? {
         val resolver = context.contentResolver
-        val orientation = try {
+        var orientation = ExifInterface.ORIENTATION_NORMAL
+        var preservedCameraExif: Map<String, String> = emptyMap()
+        try {
             resolver.openInputStream(sourceUri)?.use { stream ->
-                ExifInterface(stream).getAttributeInt(
+                val sourceExif = ExifInterface(stream)
+                orientation = sourceExif.getAttributeInt(
                     ExifInterface.TAG_ORIENTATION,
                     ExifInterface.ORIENTATION_NORMAL
                 )
-            } ?: ExifInterface.ORIENTATION_NORMAL
+                preservedCameraExif = PhotoExifHelper.extractCameraExifSnapshot(sourceExif)
+            }
         } catch (_: Exception) {
-            ExifInterface.ORIENTATION_NORMAL
         }
 
         val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -100,6 +105,9 @@ object MediaStorageHelper {
             decoded.recycle()
         }
 
+        val outWidth = normalized.width
+        val outHeight = normalized.height
+        val capturedAtMs = System.currentTimeMillis()
         val photoId = UUID.randomUUID().toString()
         val fileName = "photo_$photoId.jpg"
         val destFile = photoFile(context, fileName)
@@ -108,11 +116,30 @@ object MediaStorageHelper {
         }
         normalized.recycle()
 
+        PhotoExifHelper.applyPreservedCameraExif(
+            destFile = destFile,
+            cameraAttributes = preservedCameraExif,
+            widthPx = outWidth,
+            heightPx = outHeight,
+            capturedAtMs = capturedAtMs
+        )
+
         return LocationTagPhoto(
             id = photoId,
             fileName = fileName,
-            capturedAtMs = System.currentTimeMillis()
+            capturedAtMs = capturedAtMs
         )
+    }
+
+    fun applyRecordExifToAllPhotos(context: Context, record: LocationTagRecord) {
+        for (photo in record.photos) {
+            val file = photoFile(context, photo.fileName)
+            PhotoExifHelper.writeLocationRecordExif(
+                photoFile = file,
+                record = record,
+                photo = photo
+            )
+        }
     }
 
     fun saveMapSnapshot(context: Context, fileName: String, bitmap: Bitmap): File {
