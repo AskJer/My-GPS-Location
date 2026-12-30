@@ -1,0 +1,34 @@
+package io.github.askjer.mygpslocation
+
+import android.app.Application
+import io.github.askjer.mygpslocation.data.AppPreferencesRepository
+import io.github.askjer.mygpslocation.network.AppUserAgent
+import io.github.askjer.mygpslocation.network.PhotonClient
+import okhttp3.OkHttpClient
+import org.maplibre.android.MapLibre
+import org.maplibre.android.module.http.HttpRequestUtil
+
+class MyGpsLocationApp : Application() {
+
+    lateinit var okHttpClient: OkHttpClient
+        private set
+
+    lateinit var preferencesRepository: AppPreferencesRepository
+        private set
+
+    lateinit var photonClient: PhotonClient
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+
+        okHttpClient = AppUserAgent.createOkHttpClient()
+
+        // MapLibre Native SDK v13 requires initialization before HttpRequestUtil or any MapView.
+        MapLibre.getInstance(this)
+        HttpRequestUtil.setOkHttpClient(okHttpClient)
+
+        preferencesRepository = AppPreferencesRepository(this)
+        photonClient = PhotonClient(okHttpClient)
+    }
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle outer GPS radar ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#64DFDF"
+        android:strokeWidth="2.5"
+        android:strokeAlpha="0.65"
+        android:pathData="M54,24 A30,30 0 1,0 54,84 A30,30 0 1,0 54,24 Z" />
+    <!-- Crosshair ticks -->
+    <path
+        android:strokeColor="#64DFDF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M54,18 L54,26 M54,82 L54,90 M18,54 L26,54 M82,54 L90,54" />
+    <!-- Location pin -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,32 C44.61,32 37,39.61 37,49 C37,61.75 54,77 54,77 C54,77 71,61.75 71,49 C71,39.61 63.39,32 54,32 Z" />
+    <!-- Inner dot -->
+    <path
+        android:fillColor="#0B4F6C"
+        android:pathData="M54,42 A7,7 0 1,0 54,56 A7,7 0 1,0 54,42 Z" />
+</vector>
