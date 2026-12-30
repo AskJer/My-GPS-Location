@@ -1,8 +1,24 @@
 # My GPS Location
 
+[![Latest Release](https://img.shields.io/github/v/release/AskJer/My-GPS-Location?label=Download%20APK)](https://github.com/AskJer/My-GPS-Location/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![100% FOSS](https://img.shields.io/badge/100%25-FOSS-brightgreen.svg)](THIRD_PARTY_LICENSES.md)
+
 **Full Control Over Your Android's GPS Capabilities**
 
 My GPS Location is a **100% Free and Open Source (FOSS)** Android application for intentionally emulating your device's GPS coordinates — built with zero proprietary SDKs, zero Google Play Services dependencies, zero ads, and zero trackers.
+
+---
+
+## Download & Install
+
+Download the latest signed APK directly from **[GitHub Releases](https://github.com/AskJer/My-GPS-Location/releases/latest)**:
+
+* **`My-GPS-Location-vX.Y.Z-arm64-v8a.apk`** *(Recommended)* — Compact build for virtually all modern 64-bit Android phones.
+* **`My-GPS-Location-vX.Y.Z-armeabi-v7a.apk`** — For older 32-bit ARM Android devices.
+* **`My-GPS-Location-vX.Y.Z-x86_64.apk`** — For x86_64 emulators / Chromebooks.
+* **`My-GPS-Location-vX.Y.Z-universal.apk`** — Universal APK containing all CPU architectures if you are unsure which one your device uses.
+* **`SHA256SUMS.txt`** — Verify your download's SHA-256 checksum before installing.
 
 ---
 
@@ -64,12 +80,14 @@ The app checks this setup automatically and guides you straight to the right Set
 # Build debug APK
 ./gradlew assembleDebug
 
-# Build release APK / Play Store App Bundle
-./gradlew assembleRelease
+# Build compact per-ABI split APKs + universal APK (for GitHub Releases)
+./gradlew assembleRelease -PenableAbiSplits=true
+
+# Build Play Store Android App Bundle (.aab)
 ./gradlew bundleRelease
 ```
 
-### Signed Play Store Release Builds
+### Signed Play Store & GitHub Release Builds
 Release signing is loaded automatically when a local gitignored `keystore.properties` file is present in the project root (open-source builds without `keystore.properties` continue to produce unsigned release builds cleanly):
 
 1. Generate an upload keystore (keep it backed up and **never** commit it):
@@ -78,7 +96,13 @@ Release signing is loaded automatically when a local gitignored `keystore.proper
      -keyalg RSA -keysize 4096 -validity 10000 -alias upload
    ```
 2. Copy `keystore.properties.example` to `keystore.properties` and enter your keystore path, alias, and passwords.
-3. Run `./gradlew bundleRelease` to generate a signed Android App Bundle (`.aab`) ready for Google Play Console.
+3. Run `./gradlew assembleRelease -PenableAbiSplits=true` (for GitHub Releases APKs) or `./gradlew bundleRelease` (for Google Play Console `.aab`).
+
+For automated GitHub Actions tag releases (`.github/workflows/android-ci-release.yml`), optionally add four repository secrets under **Settings → Secrets and variables → Actions**:
+* `KEYSTORE_BASE64` (`base64 -w 0 my-gps-location-upload.jks`)
+* `KEYSTORE_PASSWORD`
+* `KEY_ALIAS`
+* `KEY_PASSWORD`
 
 ---
 
