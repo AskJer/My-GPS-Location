@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My GPS Location v2.0.0 — Complete User Manual</title>
+  <meta name="description" content="Comprehensive illustrated user manual for My GPS Location (100% FOSS Android GPS emulator, GPS tracker, location notebook, and offline street map)." />
+  <style>
+    :root {
+      --primary: #0b5f7a;
+      --primary-dark: #074357;
+      --primary-soft: #e7f4f8;
+      --secondary: #1d6b52;
+      --secondary-soft: #e8f5ef;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --bg: #f4f7f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fbfc;
+      --text: #162129;
+      --muted: #52616b;
+      --border: #d9e4ea;
+      --radius: 14px;
+      --sidebar-w: 270px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.62;
+      font-size: 15.5px;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.9em;
+      background: #edf3f6;
+      color: #0a4659;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    pre {
+      background: #101b22;
+      color: #e7f1f6;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.88em;
+      line-height: 1.5;
+    }
+
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+
+    /* Layout Shell */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      flex: 0 0 var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 22px 18px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .sidebar-brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--primary-dark);
+      margin-bottom: 4px;
+    }
+
+    .sidebar-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-nav {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sidebar-nav a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: background 0.15s;
+    }
+
+    .sidebar-nav a:hover {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      text-decoration: none;
+    }
+
+    .sidebar-nav .nav-sub {
+      padding-left: 20px;
+      font-size: 0.82rem;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .sidebar-actions {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+      text-decoration: none;
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--primary);
+      border-color: var(--border);
+    }
+
+    .btn-outline:hover {
+      background: var(--primary-soft);
+      text-decoration: none;
+    }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      min-width: 0;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 34px 72px;
+    }
+
+    /* Cover Banner */
+    .hero {
+      background: linear-gradient(135deg, #0b5f7a 0%, #146971 55%, #1d6b52 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 34px 36px;
+      margin-bottom: 24px;
+      box-shadow: 0 12px 32px rgba(11, 95, 122, 0.18);
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 2.15rem;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
+    }
+
+    .hero .tagline {
+      margin: 0 0 16px;
+      font-size: 1.08rem;
+      opacity: 0.94;
+      max-width: 720px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 0.86rem;
+      opacity: 0.9;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .hero-actions {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .hero .btn-hero-light {
+      background: #ffffff;
+      color: var(--primary-dark);
+    }
+
+    .hero .btn-hero-ghost {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.34);
+    }
+
+    /* Sections & Cards */
+    .chapter {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px 30px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+
+    .chapter-kicker {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.52rem;
+      line-height: 1.25;
+      color: var(--primary-dark);
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--primary-soft);
+    }
+
+    h3 {
+      margin: 22px 0 10px;
+      font-size: 1.14rem;
+      color: var(--text);
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    ul, ol {
+      margin: 0 0 14px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    /* Inline Print TOC */
+    .toc-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 24px;
+    }
+
+    .toc-box h2 {
+      font-size: 1.2rem;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+    }
+
+    .toc-columns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 24px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: 0.92rem;
+    }
+
+    .toc-columns li {
+      margin: 0;
+      padding: 3px 0;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 12px;
+      padding: 13px 16px;
+      margin: 14px 0 18px;
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      font-size: 0.94rem;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .callout.tip {
+      border-left-color: var(--secondary);
+      background: var(--secondary-soft);
+    }
+
+    .callout.warn {
+      border-left-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .callout strong.callout-title {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 0.92rem;
+    }
+
+    /* Feature Summary Grid */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0 6px;
+    }
+
+    .feature-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .feature-card h4 {
+      margin: 0 0 5px;
+      font-size: 0.98rem;
+      color: var(--primary-dark);
+    }
+
+    .feature-card p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Screenshot Galleries */
+    .shot-grid {
+      display: grid;
+      gap: 18px;
+      margin: 18px 0 20px;
+      align-items: start;
+    }
+
+    .shot-grid-1 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .shot-grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .shot-grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    figure.shot {
+      margin: 0;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    figure.shot img {
+      display: block;
+      margin: 0 auto;
+      width: 100%;
+      max-width: 290px;
+      height: auto;
+      border-radius: 16px;
+      border: 2px solid #202a33;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+      cursor: zoom-in;
+    }
+
+    figure.shot.wide img {
+      max-width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    figure.shot figcaption {
+      margin-top: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      text-align: left;
+      line-height: 1.45;
+    }
+
+    figure.shot figcaption strong {
+      color: var(--text);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 18px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      color: var(--primary-dark);
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    /* Footer */
+    .manual-footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 14px 8px 0;
+    }
+
+    /* Lightbox (Web only) */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 14, 20, 0.92);
+      z-index: 999;
+      padding: 24px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox img {
+      max-width: 92vw;
+      max-height: 84vh;
+      border-radius: 14px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+    }
+
+    .lightbox p {
+      color: #e7f1f6;
+      margin-top: 12px;
+      max-width: 720px;
+      text-align: center;
+      font-size: 0.92rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .sidebar {
+        display: none;
+      }
+      .main {
+        padding: 18px 16px 48px;
+      }
+      .chapter {
+        padding: 20px 18px;
+      }
+      .hero {
+        padding: 24px 20px;
+      }
+      .shot-grid-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .feature-grid, .toc-columns {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .shot-grid-2, .shot-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Printable PDF Layout */
+    @page {
+      size: letter;
+      margin: 0.44in 0.48in 0.48in 0.48in;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        font-size: 9.6pt;
+        line-height: 1.42;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .sidebar,
+      .no-print,
+      .lightbox {
+        display: none !important;
+      }
+
+      .layout {
+        display: block;
+      }
+
+      .main {
+        max-width: 100%;
+        padding: 0;
+        margin: 0;
+      }
+
+      .hero {
+        box-shadow: none;
+        padding: 20px 24px;
+        margin-bottom: 12px;
+        border-radius: 14px;
+      }
+
+      .hero h1 {
+        font-size: 20pt;
+      }
+
+      .hero .tagline {
+        font-size: 10pt;
+        margin-bottom: 10px;
+      }
+
+      .toc-box {
+        padding: 14px 18px;
+        margin-bottom: 12px;
+      }
+
+      .toc-box h2 {
+        font-size: 11.5pt;
+        margin-bottom: 8px;
+      }
+
+      .toc-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 3px 18px;
+        font-size: 8.9pt;
+      }
+
+      .feature-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px;
+        margin: 8px 0 2px;
+      }
+
+      .feature-card {
+        padding: 9px 12px;
+      }
+
+      .feature-card h4 {
+        font-size: 9.4pt;
+        margin-bottom: 3px;
+      }
+
+      .feature-card p {
+        font-size: 8.5pt;
+      }
+
+      .chapter {
+        box-shadow: none;
+        border: 1px solid #d2dfe6;
+        padding: 13px 18px;
+        margin-bottom: 8px;
+        border-radius: 12px;
+      }
+
+      .page-break {
+        break-before: page;
+        page-break-before: always;
+      }
+
+      h2 {
+        font-size: 14pt;
+        margin-bottom: 10px;
+        padding-bottom: 6px;
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      h3 {
+        font-size: 11pt;
+        margin: 14px 0 6px;
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      p, ul, ol {
+        margin-bottom: 8px;
+      }
+
+      li {
+        margin-bottom: 3px;
+      }
+
+      .shot-grid {
+        gap: 10px;
+        margin: 10px 0 10px;
+      }
+
+      .shot-grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      }
+
+      .shot-grid-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      }
+
+      figure.shot {
+        padding: 8px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      figure.shot img {
+        max-width: 100%;
+        max-height: 2.95in;
+        width: auto;
+        border-radius: 10px;
+        border: 1.5px solid #2b3844;
+        box-shadow: none;
+      }
+
+      .shot-grid-3 figure.shot img {
+        max-height: 2.45in;
+      }
+
+      figure.shot.wide img {
+        max-height: 5.0in;
+        width: auto;
+      }
+
+      .manual-footer {
+        font-size: 7.8pt;
+        padding-top: 4px;
+        margin-top: -4px;
+      }
+
+      figure.shot figcaption {
+        font-size: 8.2pt;
+        margin-top: 5px;
+      }
+
+      .table-wrap {
+        margin: 6px 0 8px;
+      }
+
+      .keep-together {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      table {
+        font-size: 8.2pt;
+      }
+
+      th, td {
+        padding: 3.5px 7px;
+      }
+
+      .callout {
+        padding: 9px 12px;
+        margin: 10px 0;
+        font-size: 8.8pt;
+      }
+
+      a {
+        color: var(--primary-dark);
+        text-decoration: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <!-- Persistent Web Navigation Sidebar -->
+    <aside class="sidebar no-print" aria-label="Manual navigation">
+      <div class="sidebar-brand">My GPS Location</div>
+      <div class="sidebar-sub">User Manual · Version 2.0.0</div>
+      <ul class="sidebar-nav">
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#install">1. Download &amp; Install</a></li>
+        <li><a href="#permissions" class="nav-sub">Permissions Explained</a></li>
+        <li><a href="#dev-setup">2. Android Setup (Developer Options)</a></li>
+        <li><a href="#enable-dev-options" class="nav-sub">Enable Developer Options</a></li>
+        <li><a href="#select-mock-app" class="nav-sub">Select Mock Location App</a></li>
+        <li><a href="#map-search">3. Street Map &amp; Photon Search</a></li>
+        <li><a href="#mock-gps">4. GPS Emulation &amp; Joysticks</a></li>
+        <li><a href="#floating-joystick" class="nav-sub">Floating Joystick Overlay</a></li>
+        <li><a href="#quick-tile" class="nav-sub">Quick Settings Tile</a></li>
+        <li><a href="#routes-gpx">5. Custom Routes &amp; GPX Playback</a></li>
+        <li><a href="#gps-tracking">6. GPS Tracking &amp; Waypoints</a></li>
+        <li><a href="#location-tags">7. Location Tagging &amp; HTML/EXIF</a></li>
+        <li><a href="#html-exif" class="nav-sub">HTML Exports &amp; Photo EXIF</a></li>
+        <li><a href="#settings-offline">8. Settings, Offline Maps &amp; Backup</a></li>
+        <li><a href="#troubleshooting">9. Troubleshooting, Privacy &amp; Licenses</a></li>
+      </ul>
+      <div class="sidebar-actions">
+        <a class="btn btn-primary" href="My-GPS-Location-User-Manual.pdf" download>Download Printable PDF</a>
+        <button class="btn btn-outline" type="button" onclick="window.print()">Print This Manual</button>
+        <a class="btn btn-outline" href="https://github.com/AskJer/My-GPS-Location/releases/latest">Latest APK Release</a>
+      </div>
+    </aside>
+
+    <!-- Main Document -->
+    <main class="main">
+      <!-- Cover Header -->
+      <header class="hero" id="overview">
+        <div class="hero-badges">
+          <span class="pill">User Manual</span>
+          <span class="pill">Version 2.0.0</span>
+          <span class="pill">100% FOSS · GPL-3.0</span>
+          <span class="pill">Android 7.0 – 15+</span>
+        </div>
+        <h1>My GPS Location</h1>
+        <p class="tagline">
+          Complete illustrated guide to intentional GPS emulation, real-time GPS path tracking, field location tagging with EXIF-geotagged photos, offline OpenFreeMap street maps, and local backups on Android.
+        </p>
+        <div class="hero-meta">
+          <span><strong>Package:</strong> io.github.askjer.mygpslocation</span>
+          <span><strong>Repository:</strong> github.com/AskJer/My-GPS-Location</span>
+          <span><strong>Screenshots:</strong> Captured on Android 15</span>
+        </div>
+        <div class="hero-actions no-print">
+          <a class="btn btn-hero-light" href="My-GPS-Location-User-Manual.pdf" download>Download Printable PDF</a>
+          <button class="btn btn-hero-ghost" type="button" onclick="window.print()">Print Manual</button>
+          <a class="btn btn-hero-ghost" href="https://github.com/AskJer/My-GPS-Location">View Source on GitHub</a>
+        </div>
+      </header>
+
+      <!-- Table of Contents -->
+      <nav class="toc-box" aria-label="Table of contents">
+        <h2>Table of Contents</h2>
+        <ol class="toc-columns">
+          <li><a href="#install">1. Downloading, Installing &amp; First-Launch Permissions</a></li>
+          <li><a href="#dev-setup">2. Android Setup: Developer Options &amp; Mock App</a></li>
+          <li><a href="#map-search">3. Vector Street Map, Photon Search &amp; Coordinates</a></li>
+          <li><a href="#mock-gps">4. GPS Emulation, Virtual Joystick &amp; Quick Tile</a></li>
+          <li><a href="#routes-gpx">5. Tap-to-Draw Routes, OSRM Snapping &amp; GPX Playback</a></li>
+          <li><a href="#gps-tracking">6. Live GPS Tracking, Waypoints, Charts &amp; Overlays</a></li>
+          <li><a href="#location-tags">7. Location Tagging, Map Zoom Prompt &amp; HTML/EXIF</a></li>
+          <li><a href="#settings-offline">8. Settings, Dark Maps, Offline Regions &amp; ZIP Backup</a></li>
+          <li><a href="#troubleshooting">9. Troubleshooting, Privacy Policy &amp; FOSS Licenses</a></li>
+        </ol>
+      </nav>
+
+      <!-- Quick Capabilities Overview -->
+      <section class="chapter">
+        <div class="chapter-kicker">Welcome</div>
+        <h2>What My GPS Location Does</h2>
+        <p>
+          <strong>My GPS Location</strong> is a 100% Free and Open Source (FOSS) Android utility built with zero proprietary SDKs, zero Google Play Services dependencies, zero ads, and zero telemetry. All personal records, photos, tracking logs, and settings stay locally on your device.
+        </p>
+        <div class="feature-grid">
+          <div class="feature-card">
+            <h4>OpenFreeMap Vector Maps &amp; Offline Regions</h4>
+            <p>Smooth native street maps (Liberty, Bright, Positron, Dark, Fiord), Auto Dark Map, Photon search, and on-device offline tile packs.</p>
+          </div>
+          <div class="feature-card">
+            <h4>Intentional GPS Emulation Power Tools</h4>
+            <p>Pin-drop spoofing, in-app compass joystick, system-wide Floating Joystick overlay, tap-to-draw + OSRM road-snapped routes, GPX playback, and Quick Settings Tile.</p>
+          </div>
+          <div class="feature-card">
+            <h4>Live GPS Path Tracking &amp; Charts</h4>
+            <p>Foreground GPS recording with Pause/Resume, mid-track photo waypoints, Elevation &amp; Speed profile charts, and main-map track overlays.</p>
+          </div>
+          <div class="feature-card">
+            <h4>Field Location Notebook &amp; Offline Exports</h4>
+            <p>Tag locations with notes, camera/gallery photos, and a custom map zoom level; export single-file HTML (with EXIF-geotagged photos), GPX, KML, GeoJSON, and local ZIP backups.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHAPTER 1 -->
+      <section class="chapter page-break" id="install">
+        <div class="chapter-kicker">Chapter 1</div>
+        <h2>Downloading, Installing &amp; First-Launch Permissions</h2>
+
+        <h3>1.1 Choosing &amp; Verifying Your APK Download</h3>
+        <p>
+          Download the latest signed release directly from the <a href="https://github.com/AskJer/My-GPS-Location/releases/latest">GitHub Releases page</a>. Choose the build matching your Android device's CPU architecture:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Release Asset</th>
+                <th>Best For</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>My-GPS-Location-v2.0.0-arm64-v8a.apk</code></td>
+                <td>Most modern 64-bit Android phones &amp; tablets</td>
+                <td><strong>Recommended.</strong> Compact download (~26 MB).</td>
+              </tr>
+              <tr>
+                <td><code>My-GPS-Location-v2.0.0-armeabi-v7a.apk</code></td>
+                <td>Older 32-bit ARM Android devices</td>
+                <td>Compact 32-bit build (~20 MB).</td>
+              </tr>
+              <tr>
+                <td><code>My-GPS-Location-v2.0.0-x86_64.apk</code></td>
+                <td>Chromebooks &amp; x86_64 emulators</td>
+                <td>64-bit Intel/AMD Android environments.</td>
+              </tr>
+              <tr>
+                <td><code>My-GPS-Location-v2.0.0-universal.apk</code></td>
+                <td>Any Android device if unsure of CPU ABI</td>
+                <td>Contains all architectures in one APK.</td>
+              </tr>
+              <tr>
+                <td><code>SHA256SUMS.txt</code></td>
+                <td>Integrity verification before installing</td>
+                <td>Verify checksums with <code>sha256sum -c SHA256SUMS.txt</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout tip">
+          <strong class="callout-title">APK Signing Verification</strong>
+          Official GitHub Releases are signed with SHA-256 certificate fingerprint:<br />
+          <code>7e2548c0b4fc1b188374e10207b9a50d78cd17ba41564faf7e597d4f7d27423a</code>
+        </div>
+
+        <h3 id="permissions">1.2 First Launch &amp; Runtime Permissions</h3>
+        <p>
+          When you open My GPS Location for the first time, Android prompts you to allow <strong>Precise Location</strong> access. When you first start GPS emulation or GPS track recording on Android 13+, Android also requests <strong>Notifications</strong> permission so the active status notification and quick <em>Stop / Pause</em> actions remain visible.
+        </p>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/03-location-permission.png" alt="Android 15 Precise Location permission prompt" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 1 — Location Permission:</strong> Choose <strong>Precise</strong> and tap <strong>While using the app</strong> so the map can center on your real location by default, record tracks, and run the foreground location service.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/04-notification-permission.png" alt="Android 15 Notification permission prompt" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 2 — Notification Permission:</strong> Tap <strong>Allow</strong> so active GPS emulation and GPS track recording display persistent status controls with one-tap <em>Stop</em> and <em>Pause/Resume</em>.</figcaption>
+          </figure>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Permission</th>
+                <th>When Requested</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Precise Location</strong></td>
+                <td>First launch</td>
+                <td>Centers the street map on your real location when not mocking, records GPS tracks, and is required by Android for <code>location</code> foreground services.</td>
+              </tr>
+              <tr>
+                <td><strong>Notifications</strong></td>
+                <td>First time starting mock or track</td>
+                <td>Shows active GPS emulation or tracking status in the shade with one-tap Stop and Pause/Resume controls.</td>
+              </tr>
+              <tr>
+                <td><strong>Mock Location App</strong></td>
+                <td>Android Developer options</td>
+                <td>Explicit user opt-in required by Android before any app may inject mock GPS fixes.</td>
+              </tr>
+              <tr>
+                <td><strong>Display Over Other Apps</strong></td>
+                <td>Optional — only if you tap Pop Out Joystick</td>
+                <td>Enables the draggable system-wide Floating Joystick overlay above other apps.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CHAPTER 2 -->
+      <section class="chapter page-break" id="dev-setup">
+        <div class="chapter-kicker">Chapter 2</div>
+        <h2>Android Setup: Enabling Developer Options &amp; Mock Location App</h2>
+        <p>
+          Android enforces a deliberate two-step user consent workflow before any app can emulate GPS coordinates. You only need to complete these steps once.
+        </p>
+
+        <h3 id="enable-dev-options">2.1 Step 1 — Enable Android Developer Options</h3>
+        <ol>
+          <li>Open Android <strong>Settings</strong> and scroll to the bottom to tap <strong>About phone</strong>.</li>
+          <li>Locate <strong>Build number</strong>:
+            <ul>
+              <li>On <strong>Motorola (Android 15)</strong>: open <strong>About phone → Device identifiers</strong> and scroll to <strong>Build number</strong> (Figures 3–4).</li>
+              <li>On <strong>Google Pixel / AOSP</strong>: scroll to the bottom of <strong>About phone</strong> to find <strong>Build number</strong>.</li>
+              <li>On <strong>Samsung Galaxy</strong>: open <strong>About phone → Software information → Build number</strong>.</li>
+            </ul>
+          </li>
+          <li>Tap <strong>Build number 7 times</strong> consecutively. Enter your device PIN, pattern, or password if prompted until Android displays <em>"You are now a developer!"</em>.</li>
+        </ol>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/01-about-phone.png" alt="Android 15 About phone highlighting Device identifiers" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 3 — About Phone (Android 15):</strong> Open <strong>Settings → About phone</strong> and tap <strong>Device identifiers</strong> (or scroll to Build number on Pixel/AOSP).</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/02-build-number.png" alt="Android 15 Device identifiers highlighting Build number to tap 7 times" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 4 — Tap Build Number 7 Times:</strong> Tap <strong>Build number</strong> seven times to unlock Android's <strong>Developer options</strong> menu.</figcaption>
+          </figure>
+        </div>
+
+        <h3 id="select-mock-app">2.2 Step 2 — Select My GPS Location as Mock Location App</h3>
+        <p>
+          Until My GPS Location is selected in Developer options, an amber reminder banner appears right above the control card. Tapping it (or tapping <strong>Start GPS Emulation Here</strong>) opens the built-in step-by-step setup assistant with a direct shortcut straight into Android's Developer options.
+        </p>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/05-setup-warning-banner.png" alt="Yellow setup banner in My GPS Location" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 5 — Setup Status Banner:</strong> Whenever mock permission is not yet active, My GPS Location displays a one-tap setup prompt above the bottom card.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/05b-dev-options-guide.png" alt="Guided Select Mock Location App dialog" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 6 — Guided Setup Dialog:</strong> Tap <strong>Open Developer Options</strong> to jump directly to Android's Developer options screen.</figcaption>
+          </figure>
+        </div>
+
+        <ol>
+          <li>Inside <strong>Settings → System → Developer options</strong>, scroll down to the <strong>Location</strong> section and tap <strong>Select mock location app</strong> (Figure 7).</li>
+          <li>In the <strong>Select application</strong> list, tap <strong>My GPS Location</strong> (<code>io.github.askjer.mygpslocation</code>) (Figure 8).</li>
+          <li>Confirm that Developer options now displays <code>Mock location app: My GPS Location</code> (Figure 9), then switch back to the app. Status updates automatically.</li>
+        </ol>
+
+        <div class="shot-grid shot-grid-3">
+          <figure class="shot">
+            <img src="images/06-dev-options-select-mock.png" alt="Developer options scrolled to Select mock location app" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 7 — Developer Options:</strong> Scroll to the <strong>Location</strong> heading and tap <strong>Select mock location app</strong>.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/07-dev-options-pick-app.png" alt="Select application picker highlighting My GPS Location" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 8 — Choose App:</strong> Select <strong>My GPS Location</strong> from the list of authorized mock apps.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/08-dev-options-selected.png" alt="Developer options confirming Mock location app My GPS Location" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 9 — Setup Complete:</strong> Developer options confirms <strong>Mock location app: My GPS Location</strong>.</figcaption>
+          </figure>
+        </div>
+
+        <div class="callout warn">
+          <strong class="callout-title">About Android's Mock Location Transparency (<code>Location.isMock()</code>)</strong>
+          Android marks all locations injected via Developer options with <code>Location.isMock() == true</code> inside the OS framework. My GPS Location intentionally follows Android's official security model and never attempts to root, hook, or bypass OS checks. As soon as you tap <strong>Stop Mocking</strong>, all test providers are cleanly removed and normal device GPS resumes immediately.
+        </div>
+      </section>
+
+      <!-- CHAPTER 3 -->
+      <section class="chapter page-break" id="map-search">
+        <div class="chapter-kicker">Chapter 3</div>
+        <h2>Vector Street Map, Photon Search &amp; Coordinate Utilities</h2>
+        <p>
+          My GPS Location renders crisp OpenStreetMap-based vector street maps via <strong>MapLibre Native</strong> and <strong>OpenFreeMap</strong>. Whenever no mock location is active, the map automatically centers on your device's real GPS location using standard AOSP <code>LocationManager</code>.
+        </p>
+
+        <h3>3.1 Navigating the Main Map Screen</h3>
+        <ul>
+          <li><strong>Pan &amp; Zoom:</strong> Drag with one finger to pan the center target crosshair; pinch with two fingers to zoom; tap anywhere on the map to smoothly center the crosshair on that spot.</li>
+          <li><strong>Search Bar (Top):</strong> Type any street address, landmark, business, or city to see live autocomplete suggestions from <strong>Photon</strong>, biased toward your current map view (Figure 10). You can also type raw coordinates such as <code>37.77261, -122.46023</code> and submit directly.</li>
+          <li><strong>Automatic Reverse Geocoding:</strong> Whenever you pan or tap the map, the bottom card automatically resolves and displays the street address under the center pin.</li>
+          <li><strong>Copy &amp; Share Coordinates:</strong> Tap the <strong>Copy</strong> icon on the bottom card (or inside any Location Record) to copy formatted coordinates to the clipboard, or tap <strong>Share</strong> to send a standard clickable <code>geo:lat,lon?q=...</code> link to any messaging or navigation app.</li>
+          <li><strong>Bookmark Favorite:</strong> Tap the bookmark ribbon on the right side of the bottom card to save the current target with a custom name.</li>
+        </ul>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/09-photon-search.png" alt="Photon address search autocomplete dropdown over Golden Gate Park" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 10 — Photon Address Lookup:</strong> Search-as-you-type autocomplete prioritizes places near your current map view and supports direct <code>lat, lon</code> input.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/10-mock-gps-active.png" alt="Active GPS emulation at Conservatory of Flowers in San Francisco" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 11 — Active GPS Emulation:</strong> The green status banner, halo marker, and live coordinates confirm active emulation. Tap <strong>Copy</strong>, <strong>Share</strong>, <strong>Bookmark</strong>, or <strong>Stop Mocking</strong> anytime.</figcaption>
+          </figure>
+        </div>
+
+        <div class="keep-together">
+        <h3>3.2 Quick Map Controls Reference</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Control</th>
+                <th>Position</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Gear Icon</strong></td>
+                <td>Top-right of search bar</td>
+                <td>Opens <strong>GPS, Map &amp; Data Settings</strong> (map styles, offline maps, backup/restore, GPS parameters, Photon URL).</td>
+              </tr>
+              <tr>
+                <td><strong>Track GPS / Stop Track</strong></td>
+                <td>Lower-left pill</td>
+                <td>Starts or stops live foreground GPS path recording.</td>
+              </tr>
+              <tr>
+                <td><strong>Tag Location</strong></td>
+                <td>Lower-left pill</td>
+                <td>Opens the Location Tag editor to record notes, photos, and a custom saved map zoom level.</td>
+              </tr>
+              <tr>
+                <td><strong>Route FAB</strong></td>
+                <td>Right column (top)</td>
+                <td>Opens <strong>GPX Route Playback</strong> to import <code>.gpx</code>, draw custom routes, or export routes.</td>
+              </tr>
+              <tr>
+                <td><strong>Joystick FAB</strong></td>
+                <td>Right column (2nd)</td>
+                <td>Toggles the on-screen Virtual GPS Joystick (starts mocking automatically if idle).</td>
+              </tr>
+              <tr>
+                <td><strong>Bookmarks / Library FAB</strong></td>
+                <td>Right column (3rd)</td>
+                <td>Opens the 4-tab Library: <strong>Tags</strong>, <strong>Tracks</strong>, <strong>Favorites</strong>, and <strong>Recents</strong>.</td>
+              </tr>
+              <tr>
+                <td><strong>Crosshair / Target FAB</strong></td>
+                <td>Right column (bottom)</td>
+                <td>Centers on your real device GPS when idle, or re-centers on the active mock pin while mocking.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        </div>
+      </section>
+
+      <!-- CHAPTER 4 -->
+      <section class="chapter page-break" id="mock-gps">
+        <div class="chapter-kicker">Chapter 4</div>
+        <h2>GPS Emulation, Virtual Joysticks &amp; Quick Settings Tile</h2>
+
+        <h3>4.1 Static Pin-Drop Emulation</h3>
+        <ol>
+          <li>Pan, tap, or search the map to position the target pin where you want your device to report its location.</li>
+          <li>Tap <strong>Start GPS Emulation Here</strong>. The status card turns green (<strong>GPS Emulation Active</strong>, Figure 11) and a persistent foreground notification appears.</li>
+          <li>To relocate while mocking is already active, simply pan or search to a new spot and tap <strong>Move Here</strong>.</li>
+          <li>To immediately restore real device GPS, tap <strong>Stop Mocking</strong> inside the app or tap <strong>Stop</strong> directly on the foreground notification.</li>
+        </ol>
+
+        <h3>4.2 In-App Virtual GPS Joystick</h3>
+        <p>
+          Tap the <strong>Joystick FAB</strong> on the right side of the map to open the compass joystick pad (Figure 12). Drag the circular thumbstick in any direction to move smoothly across the map with realistic heading (bearing) and speed telemetry:
+        </p>
+        <ul>
+          <li><strong>Speed Presets:</strong> Switch instantaneously between <strong>Walk</strong> (1.4 m/s · 5 km/h), <strong>Run</strong> (3.0 m/s · 11 km/h), <strong>Bike</strong> (6.0 m/s · 22 km/h), and <strong>Drive</strong> (15.0 m/s · 54 km/h).</li>
+          <li><strong>Analog Control:</strong> Drag slightly off-center for slow precision nudges, or push to the outer ring for full preset speed. Releasing the knob stops movement cleanly at the current coordinate.</li>
+        </ul>
+
+        <h3 id="floating-joystick">4.3 System-Wide Floating Joystick Overlay</h3>
+        <p>
+          Need to steer your emulated GPS position while viewing another map or testing another app? Tap the <strong>Pop-Out</strong> icon next to the <code>✕</code> button at the top-right of the in-app GPS Joystick card (Figure 12).
+        </p>
+        <ol>
+          <li>The first time you tap Pop-Out, Android opens <strong>Settings → Display over other apps</strong>. Select <strong>My GPS Location</strong> and turn on <strong>Allow display over other apps</strong>.</li>
+          <li>Return to My GPS Location and tap the Pop-Out icon again. A compact dark-glass floating joystick appears (Figure 13) and stays visible as you switch to other apps.</li>
+          <li>Drag the <code>≡</code> handle at the top-left to reposition the window anywhere on screen, tap the speed pill (<code>Walk</code> / <code>Run</code> / <code>Bike</code> / <code>Drive</code>) to cycle speed, or tap <code>✕</code> to dismiss. Stopping GPS mocking automatically closes the overlay.</li>
+        </ol>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/11-virtual-joystick.png" alt="In-app Virtual GPS Joystick overlay with Walk Run Bike Drive presets" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 12 — In-App Virtual Joystick:</strong> Drag to steer smoothly with live compass bearing, speed presets, and the top-right pop-out button for system-wide overlay mode.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/12-floating-joystick-overlay.png" alt="Draggable system-wide Floating Joystick overlay" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 13 — Floating Joystick Overlay:</strong> Stays on top of other apps with a draggable <code>≡</code> header, tap-to-cycle speed badge, and one-tap close button.</figcaption>
+          </figure>
+        </div>
+
+        <h3 id="quick-tile">4.4 Android Quick Settings Tile ("Mock GPS")</h3>
+        <p>
+          My GPS Location registers a native Android <strong>Quick Settings Tile</strong> so you can toggle your last mocked GPS location on or off directly from the notification shade without opening the app:
+        </p>
+        <ol>
+          <li>Swipe down twice from the top of your Android screen to expand Quick Settings, then tap the <strong>Edit (pencil)</strong> icon.</li>
+          <li>Find the <strong>Mock GPS</strong> tile in the unused tiles tray and drag it up into your active Quick Settings tiles.</li>
+          <li>Tap <strong>Mock GPS</strong> anytime to resume emulating your last mocked location (the subtitle displays the saved place name) or tap again while active to immediately stop mocking and restore real GPS.</li>
+        </ol>
+      </section>
+
+      <!-- CHAPTER 5 -->
+      <section class="chapter page-break" id="routes-gpx">
+        <div class="chapter-kicker">Chapter 5</div>
+        <h2>Tap-to-Draw Routes, OSRM Road Snapping &amp; GPX Playback</h2>
+        <p>
+          Simulate realistic movement along trails, bike rides, or city drives either by importing standard <code>.gpx</code> files or by drawing custom routes straight onto the street map.
+        </p>
+
+        <h3>5.1 Drawing a Custom Route &amp; Snapping to OpenStreetMap Roads</h3>
+        <ol>
+          <li>Tap the <strong>Route FAB</strong> (right column, top) and select <strong>Draw</strong>.</li>
+          <li>Tap points along the map in order to place orange route waypoints (Figure 14). Tap <strong>Undo</strong> to remove the last waypoint.</li>
+          <li><strong>Optional — Snap to Roads:</strong> Tap <strong>Snap Roads</strong> to query the 100% FOSS <strong>OSRM</strong> routing engine and automatically align your straight segments onto real OpenStreetMap streets (Figure 15).</li>
+          <li>Tap <strong>Done</strong> to load the finished route into the GPX Route Playback sheet.</li>
+        </ol>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/13-draw-route-points.png" alt="Tap-to-Draw custom route mode with 4 orange waypoints on Golden Gate Park" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 14 — Tap-to-Draw Route:</strong> Tap directly on the street map to place waypoints while the HUD tracks live point count and distance.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/14-draw-route-osrm-snapped.png" alt="Custom route snapped onto OpenStreetMap streets via OSRM" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 15 — OSRM Road Snapping:</strong> Tapping <strong>Snap Roads</strong> automatically expands 4 waypoints into 38 road-following vertices along Fulton St and Conservatory Dr.</figcaption>
+          </figure>
+        </div>
+
+        <h3>5.2 GPX Import, Export &amp; Smooth Playback</h3>
+        <p>
+          Inside the <strong>GPX Route Playback</strong> sheet (Figure 16), you can:
+        </p>
+        <ul>
+          <li><strong>Import:</strong> Load any standard <code>.gpx</code> track, route, or waypoint file via Android's system file picker (no broad storage permission needed).</li>
+          <li><strong>Demo:</strong> Instantly generate a circular demo loop around the current map center for quick testing.</li>
+          <li><strong>Export <code>.GPX</code>:</strong> Save any drawn or loaded route to a standard GPX 1.1 file on your device.</li>
+          <li><strong>Configure Speed &amp; Looping:</strong> Pick <strong>Walk / Run / Bike / Drive</strong> or fine-tune any speed from 0.5 to 40 m/s with the slider, and optionally toggle <strong>Loop Route Continuously</strong>.</li>
+          <li><strong>Play, Pause &amp; Replay:</strong> Tap <strong>Play Route</strong> to watch the green mock indicator glide smoothly along the teal polyline with real-time progress percentage, bearing, and speed (Figure 17).</li>
+        </ul>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/15-gpx-route-sheet.png" alt="GPX Route Playback bottom sheet with Import Draw Demo and speed controls" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 16 — GPX Route Sheet:</strong> Import, Draw, generate a Demo route, export to <code>.GPX</code>, configure speed and looping, and start playback.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/16-gpx-active-playback.png" alt="Active GPX route playback along Golden Gate Park with progress bar" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 17 — Live Route Playback:</strong> Displays live route progress, interpolated coordinates, current speed (m/s), and one-tap <strong>Pause</strong> / <strong>Stop Mocking</strong> controls.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- CHAPTER 6 -->
+      <section class="chapter page-break" id="gps-tracking">
+        <div class="chapter-kicker">Chapter 6</div>
+        <h2>Live GPS Path Tracking, Waypoints, Charts &amp; Map Overlays</h2>
+        <p>
+          Record real-world walks, hikes, bike rides, or drives (or test tracks during route simulation) using the dedicated foreground <strong>GPS Tracking Service</strong>.
+        </p>
+
+        <h3>6.1 Recording, Pausing &amp; Dropping Mid-Track Waypoints</h3>
+        <ol>
+          <li>Tap the <strong>Track GPS</strong> pill in the lower-left corner. A coral <strong>REC</strong> HUD bar appears beneath the search bar showing live distance and recorded point count, while a live coral line draws behind you on the street map (Figure 18).</li>
+          <li><strong>Pause / Resume:</strong> Tap the <strong>Pause</strong> icon in the HUD bar (or directly on the foreground notification) whenever you take a break; paused time is excluded from moving duration and the HUD turns amber until resumed.</li>
+          <li><strong>Add Mid-Track Waypoints:</strong> Tap the <strong>+ Pin</strong> icon in the REC bar to attach a labeled waypoint with notes and a camera or gallery photo right at your current GPS position without interrupting recording (Figure 19).</li>
+          <li><strong>Finish &amp; Save:</strong> Tap the <strong>Stop</strong> button in the HUD bar, the lower-left <strong>Stop Track</strong> pill, or the notification action. Your track is saved automatically and opens in the Tracking Log detail view.</li>
+        </ol>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/17-live-gps-tracking-hud.png" alt="Active live GPS tracking coral HUD bar with Pause, Add Waypoint, and Stop icons" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 18 — Active GPS Tracking HUD:</strong> Live coral path, real-time distance/points telemetry, and inline <strong>Pause</strong>, <strong>+ Waypoint</strong>, and <strong>Stop</strong> buttons.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/18-mid-track-waypoint.png" alt="Add Track Waypoint dialog with notes and attached photo" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 19 — Mid-Track Waypoint &amp; Photo:</strong> Record points of interest with notes and photos directly along an active track; waypoint photos receive full EXIF geotagging.</figcaption>
+          </figure>
+        </div>
+
+        <h3>6.2 Reviewing Tracking Logs, Elevation/Speed Charts &amp; Main-Map Overlays</h3>
+        <p>
+          Every saved Tracking Log opens with a rich visual summary (Figures 20–21):
+        </p>
+        <ul>
+          <li><strong>Fitted Path Map:</strong> Displays your full traveled path with a green Start marker, red End marker, and purple Waypoint pins.</li>
+          <li><strong>Trip Statistics &amp; Profile Charts:</strong> Shows total distance, active duration, point count, average &amp; max speed, plus native <strong>Elevation Profile</strong> and <strong>Speed Profile</strong> charts.</li>
+          <li><strong>Waypoints &amp; Photos Gallery:</strong> Swipe through attached mid-track waypoints; tap any photo to inspect fullscreen.</li>
+          <li><strong>Multi-Format Exports:</strong> Save or share a self-contained single-file <strong>HTML</strong> report (with embedded map, SVG elevation/speed charts, and photos), or export standard <strong><code>.GPX</code></strong>, <strong><code>.KML</code></strong>, or <strong><code>GeoJSON</code></strong> files.</li>
+          <li><strong>Show on Map &amp; Replay:</strong> Tap <strong>Show on Map</strong> to overlay the saved path directly onto the main street map with a purple status pill at the top (Figure 22), or tap <strong>Load as GPX Mock</strong> to replay the recorded trip as a mock GPS route.</li>
+        </ul>
+
+        <div class="shot-grid shot-grid-3">
+          <figure class="shot">
+            <img src="images/19-tracking-log-map-charts.png" alt="Tracking Log detail showing embedded map, stats, Elevation and Speed charts" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 20 — Track Map &amp; Charts:</strong> Fitted OpenFreeMap path with Start, End, and purple Waypoint marker, trip metrics, and Elevation/Speed charts.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/20-tracking-log-waypoints-exports.png" alt="Tracking Log detail showing waypoints gallery, notes, HTML, GPX, KML, GeoJSON, and Show on Map" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 21 — Waypoints &amp; Exports:</strong> Editable title &amp; trip notes, photo waypoints, <strong>Save/Share HTML</strong>, <strong>.GPX / .KML / GeoJSON</strong>, <strong>Show on Map</strong>, and <strong>Load as GPX Mock</strong>.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/21-saved-track-overlay.png" alt="Main map displaying saved track overlay chip" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 22 — Main-Map Track Overlay:</strong> Toggle any saved track onto the main street map; tap the top purple pill to reopen details or <code>✕</code> to hide it.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- CHAPTER 7 -->
+      <section class="chapter page-break" id="location-tags">
+        <div class="chapter-kicker">Chapter 7</div>
+        <h2>Location Tagging, Save-Time Map Zoom &amp; Offline HTML/EXIF</h2>
+        <p>
+          Build a self-contained field notebook of precise coordinates complete with multi-line notes, multiple camera or gallery photos, and custom-framed maps.
+        </p>
+
+        <h3>7.1 Creating a Location Record &amp; Setting the Saved Map Zoom Level</h3>
+        <ol>
+          <li>Center the map on your target (or open <strong>Tag Location</strong> and tap <strong>Use GPS</strong> inside the editor to snap straight to your current live GPS fix).</li>
+          <li>Enter a <strong>Location Title</strong> and multi-line <strong>Notes</strong>, and tap <strong>Take Photo</strong> or <strong>Gallery</strong> to attach as many photos as you need (Figure 23).</li>
+          <li>Tap <strong>Next: Set Map Zoom</strong>. The live <strong>Set Map Zoom Level</strong> dialog opens (Figure 24), letting you pinch-zoom the map, slide the zoom level, or tap quick presets (<code>City 12</code>, <code>Area 14</code>, <code>Street 16</code>, <code>Close 18</code>).</li>
+          <li>Tap <strong>Save Record</strong>. The app saves the record, writes full EXIF metadata into every attached JPEG photo, captures a high-resolution OpenFreeMap snapshot at your chosen zoom level, and places a tappable purple pin on the main street map.</li>
+        </ol>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/22-location-tag-editor.png" alt="Tag Location Record editor with title, notes, and 2 Golden Gate Park photos" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 23 — Tag Location Editor:</strong> Snap coordinates with <strong>Use GPS</strong>, write field notes, and attach multiple camera or gallery photos.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/23-location-zoom-prompt.png" alt="Save-time Set Map Zoom Level prompt with live map preview and presets" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 24 — Save-Time Map Zoom Prompt:</strong> Frame the exact zoom level stored for the record's embedded map and single-file HTML export.</figcaption>
+          </figure>
+        </div>
+
+        <h3>7.2 Inspecting Records, Tappable Map Pins &amp; the 4-Tab Library</h3>
+        <p>
+          Tap any purple pin directly on the main street map — or tap the <strong>Bookmarks FAB</strong> to browse the 4-tab Library (<strong>Tags</strong>, <strong>Tracks</strong>, <strong>Favorites</strong>, <strong>Recents</strong>, Figure 27) — to open any Location Record (Figures 25–26). Tap any thumbnail photo to view it fullscreen, copy or share the <code>geo:</code> URI, jump to the location on the map at its saved zoom level, edit, or export to <strong>HTML</strong>, <strong>.KML</strong>, or <strong>GeoJSON</strong>.
+        </p>
+
+        <div class="shot-grid shot-grid-3">
+          <figure class="shot">
+            <img src="images/24-location-tag-detail-map.png" alt="Location Tag detail dialog showing zoom-locked map, coordinates, notes, and photos" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 25 — Location Record View:</strong> Shows the zoom-locked street map, altitude/accuracy, Copy &amp; Share buttons, Notes, and Photos gallery.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/25-location-tag-detail-exports.png" alt="Location Tag detail export buttons Save HTML, Share HTML, Export KML, Export GeoJSON" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 26 — Record Actions &amp; Exports:</strong> Export as a single-file offline HTML report, <code>.KML</code>, or <code>GeoJSON</code>, jump back to map, or edit.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/26-library-sheet.png" alt="Records, Tracks and Saved 4-tab library sheet" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 27 — 4-Tab Library:</strong> Quickly switch between saved <strong>Tags</strong>, <strong>Tracks</strong>, <strong>Favorites</strong>, and <strong>Recents</strong>.</figcaption>
+          </figure>
+        </div>
+
+        <h3 id="html-exif">7.3 Single-File Offline HTML Reports &amp; Preserved Photo EXIF</h3>
+        <p>
+          Every exported Location Record or Tracking Log is packaged into a <strong>single, 100% self-contained <code>.html</code> file</strong> with zero external network dependencies. Open it offline in any desktop or mobile web browser to inspect the embedded OpenFreeMap snapshot, interactive click-to-zoom photo lightbox, Elevation &amp; Speed SVG charts (for tracking logs), and one-click client-side <code>.gpx</code> download.
+        </p>
+
+        <div class="shot-grid shot-grid-1">
+          <figure class="shot wide">
+            <img src="images/31-exported-html-report.png" alt="Actual self-contained HTML report exported by My GPS Location opened in a browser" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 28 — Exported Single-File Offline HTML Report:</strong> Actual HTML report exported directly from My GPS Location showing the hero summary, coordinates &amp; zoom metadata, embedded OpenFreeMap snapshot, notes, and clickable EXIF-geotagged photo gallery.</figcaption>
+          </figure>
+        </div>
+
+        <div class="callout tip">
+          <strong class="callout-title">Readable EXIF Metadata When Saving Photos From Exported HTML</strong>
+          When you right-click → <em>Save Image As…</em> on any embedded photo inside an exported HTML report, the saved JPEG retains its original camera EXIF metadata (make, model, lens, exposure, ISO, focal length, capture timestamp) while accurately overwriting GPS &amp; record metadata from My GPS Location:
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>EXIF Tag</th>
+                <th>Behavior in My GPS Location</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Camera &amp; Lens Metadata (<code>Make</code>, <code>Model</code>, <code>FNumber</code>, <code>ExposureTime</code>, <code>ISO</code>, <code>FocalLength</code>, <code>DateTimeOriginal</code>)</td>
+                <td>Preserved from original camera/gallery photo (with pixels auto-rotated upright and <code>Orientation = Normal</code>).</td>
+              </tr>
+              <tr>
+                <td><code>GPSLatitude</code>, <code>GPSLongitude</code>, <code>GPSAltitude</code></td>
+                <td>Overwritten with the exact tagged Location Record (or Track Waypoint) coordinates and altitude.</td>
+              </tr>
+              <tr>
+                <td><code>GPSDateStamp</code>, <code>GPSTimeStamp</code></td>
+                <td>Written in standard UTC format matching the record/photo capture time.</td>
+              </tr>
+              <tr>
+                <td><code>GPSProcessingMethod</code> &amp; <code>Software</code></td>
+                <td>Stamped with <code>My GPS Location</code> and app version (e.g., <code>My GPS Location 2.0.0</code>).</td>
+              </tr>
+              <tr>
+                <td><code>ImageDescription</code> &amp; <code>UserComment</code></td>
+                <td>Populated with the record title, street address, full multi-line notes, coordinates, and saved map zoom level.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CHAPTER 8 -->
+      <section class="chapter page-break" id="settings-offline">
+        <div class="chapter-kicker">Chapter 8</div>
+        <h2>Settings, Dark Map Styles, Offline Regions &amp; Local Backup</h2>
+        <p>
+          Tap the <strong>Gear</strong> icon at the right end of the search bar to open <strong>GPS, Map &amp; Data Settings</strong> (Figures 29–30).
+        </p>
+
+        <h3>8.1 Map Styles, Auto Dark Map &amp; Coordinate Display Format</h3>
+        <ul>
+          <li><strong>Five OpenFreeMap Styles:</strong> Choose between light styles (<strong>Liberty</strong>, <strong>Bright</strong>, <strong>Positron</strong>) and dark styles (<strong>Dark</strong>, <strong>Fiord</strong>).</li>
+          <li><strong>Auto Dark Map:</strong> When enabled, light styles automatically switch to <strong>Dark</strong> whenever Android Dark Mode is active, and the system status bar icons automatically switch between dark and light for crisp contrast (Figure 32).</li>
+          <li><strong>Coordinate Display Format:</strong> Toggle between <strong>Decimal (DD)</strong> (<code>37.77305, -122.46028</code>) and <strong>Degrees (DMS)</strong> (<code>37°46'23.0"N, 122°27'37.1"W</code>).</li>
+        </ul>
+
+        <h3>8.2 Downloading Offline Street Maps</h3>
+        <ol>
+          <li>Pan and zoom the main map so the region you want offline fills the screen.</li>
+          <li>Open <strong>Settings → Manage Offline Street Maps</strong> (Figure 31).</li>
+          <li>Enter a <strong>Region Name</strong> and pick a <strong>Detail (Max Zoom)</strong> between Zoom 12 and Zoom 16. The live tile estimator automatically verifies your area stays within OpenFreeMap's mobile fair-use guideline (<strong>3,000 tiles per region</strong>).</li>
+          <li>Tap <strong>Download Current Map View</strong> and monitor download progress. Delete old regions anytime from the <strong>Saved Regions</strong> list.</li>
+        </ol>
+
+        <h3>8.3 Full Local <code>.ZIP</code> Backup &amp; Restore</h3>
+        <ul>
+          <li><strong>Backup <code>.ZIP</code>:</strong> Exports a single portable <code>.zip</code> archive containing <code>backup_manifest.json</code> (all settings, favorites, recents, location tag records, and tracking logs) plus all attached photos (<code>tag_photos/</code>) and map snapshots (<code>map_snapshots/</code>). Zero cloud account required.</li>
+          <li><strong>Restore <code>.ZIP</code>:</strong> Select any My GPS Location backup <code>.zip</code> archive to restore your complete dataset and media on the same phone or a new Android device.</li>
+        </ul>
+
+        <h3>8.4 Advanced GPS Emulation &amp; Self-Hosted Photon Server</h3>
+        <ul>
+          <li><strong>Altitude, Accuracy &amp; Update Interval:</strong> Tune reported altitude (meters above sea level), horizontal accuracy (1–50 m), and GPS fix cadence (250–5,000 ms).</li>
+          <li><strong>Subtle GPS Drift / Jitter:</strong> Optionally add gentle realistic GPS wander (±0.5 m to ±25 m) instead of completely frozen coordinates.</li>
+          <li><strong>Also Mock Network / Fused Providers:</strong> Recommended ON so apps reading coarse or fused fixes consistently receive your emulated location.</li>
+          <li><strong>Photon Base URL:</strong> Defaults to Komoot's public server (<code>https://photon.komoot.io</code>). Enter your own self-hosted Docker Photon server URL anytime and tap <strong>Test Server</strong> to verify connectivity.</li>
+        </ul>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/27-settings-map-offline-backup.png" alt="Settings sheet top showing 5 OpenFreeMap styles, Auto Dark Map, DMS format, Offline Maps, and ZIP Backup" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 29 — Map, Offline &amp; Backup Settings:</strong> Switch among 5 OpenFreeMap styles, toggle Auto Dark Map, choose DD/DMS format, manage offline maps, or Backup/Restore <code>.ZIP</code>.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/28-settings-gps-photon-privacy.png" alt="Settings sheet bottom showing GPS Drift, Network/Fused toggle, Photon Base URL, Dev Setup, Licenses, and Privacy Policy" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 30 — Advanced GPS &amp; Photon Settings:</strong> Configure drift/jitter, Network/Fused provider mocking, custom Photon server URL with Test Server, and view Privacy/Licenses.</figcaption>
+          </figure>
+        </div>
+
+        <div class="shot-grid shot-grid-2">
+          <figure class="shot">
+            <img src="images/29-offline-maps-dialog.png" alt="Offline Street Maps download dialog with tile estimator" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 31 — Offline Street Maps:</strong> Live tile estimator (Zoom 10–15 · ~17 tiles for Golden Gate Park) keeps downloads fast and within OpenFreeMap's 3,000-tile guideline.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/30-dark-map-dms.png" alt="OpenFreeMap Dark street style with DMS coordinates and light status bar icons" onclick="openLightbox(this)" />
+            <figcaption><strong>Figure 32 — Dark Map Style &amp; DMS Format:</strong> OpenFreeMap <strong>Dark</strong> vector street tiles paired with <strong>Degrees (DMS)</strong> coordinates and automatic light status-bar icons.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- CHAPTER 9 -->
+      <section class="chapter page-break" id="troubleshooting">
+        <div class="chapter-kicker">Chapter 9</div>
+        <h2>Troubleshooting, Privacy &amp; Open-Source Attributions</h2>
+
+        <h3>9.1 Troubleshooting &amp; FAQ</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Symptom</th>
+                <th>Cause &amp; Solution</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>"Select My GPS Location in Developer options" banner won't disappear</td>
+                <td>Open <strong>Settings → System → Developer options → Select mock location app</strong> and confirm <strong>My GPS Location</strong> is selected, then return to the app or tap <strong>Re-check</strong>.</td>
+              </tr>
+              <tr>
+                <td>Another app still shows my real location while mocking</td>
+                <td>Open <strong>Settings</strong> in My GPS Location and ensure <strong>Also mock Network / Fused providers</strong> is enabled. Some apps cache their last fix briefly or intentionally reject mock fixes flagged by <code>Location.isMock()</code>.</td>
+              </tr>
+              <tr>
+                <td>Real GPS seems stuck after stopping emulation</td>
+                <td>Always tap <strong>Stop Mocking</strong> (in-app or notification) so test providers are cleanly unregistered. Toggling Android's Location switch off and back on forces an immediate fresh satellite fix if needed.</td>
+              </tr>
+              <tr>
+                <td>Offline map download says area exceeds 3,000 tiles</td>
+                <td>Zoom in closer on the main street map before opening <strong>Manage Offline Street Maps</strong>, or lower the <strong>Detail (Max Zoom)</strong> slider (e.g., from Zoom 16 to Zoom 14 or 15).</td>
+              </tr>
+              <tr>
+                <td>Address search returns an error or times out</td>
+                <td>Check your internet connection or open <strong>Settings → Photon Base URL → Test Server</strong>. Komoot's public Photon server is fair-use; for heavy automated usage, point the app to a self-hosted Photon instance.</td>
+              </tr>
+              <tr>
+                <td>Exported HTML map shows a clean vector diagram instead of street tiles</td>
+                <td>If your device was completely offline without cached tiles when saving the record, My GPS Location automatically generates a clean offline SVG coordinate/path map so your HTML export still succeeds.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>9.2 Privacy Guarantee</h3>
+        <p>
+          My GPS Location contains <strong>zero analytics, zero tracking SDKs, zero ads, and zero developer servers</strong>. Direct network requests occur only when you load OpenFreeMap tiles, query your configured Photon geocoder, or explicitly tap <em>Snap Roads</em> (OSRM). Full details are published in <a href="https://github.com/AskJer/My-GPS-Location/blob/main/PRIVACY.md">PRIVACY.md</a>.
+        </p>
+
+        <h3>9.3 Open-Source License &amp; Upstream Attributions</h3>
+        <p>
+          <strong>My GPS Location</strong> is licensed under the <strong>GNU General Public License v3.0 (GPL-3.0)</strong>. All upstream FOSS infrastructure and libraries are credited below and accessible inside the app under <strong>Settings → Licenses</strong>:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Project / Component</th>
+                <th>License</th>
+                <th>Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>My GPS Location</strong></td>
+                <td>GPL-3.0</td>
+                <td>Android application source code (<code>github.com/AskJer/My-GPS-Location</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>OpenStreetMap Data</strong></td>
+                <td>ODbL 1.0</td>
+                <td>Street geometry, labels, routing network, and address data (© OpenStreetMap contributors).</td>
+              </tr>
+              <tr>
+                <td><strong>OpenFreeMap</strong></td>
+                <td>MIT / Open Infrastructure</td>
+                <td>Vector map styles (Liberty, Bright, Positron, Dark, Fiord) and free tile hosting.</td>
+              </tr>
+              <tr>
+                <td><strong>MapLibre Native Android</strong></td>
+                <td>BSD 2-Clause</td>
+                <td>Native Vulkan/OpenGL ES vector map rendering, snapshots, and <code>OfflineManager</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Photon (by Komoot)</strong></td>
+                <td>Apache 2.0</td>
+                <td>Search-as-you-type forward geocoding and reverse geocoding.</td>
+              </tr>
+              <tr>
+                <td><strong>OSRM</strong></td>
+                <td>BSD 2-Clause</td>
+                <td>Optional OpenStreetMap road snapping for user-drawn custom routes.</td>
+              </tr>
+              <tr>
+                <td><strong>AndroidX, Jetpack Compose, Kotlin &amp; OkHttp</strong></td>
+                <td>Apache 2.0</td>
+                <td>Material 3 UI, DataStore, ExifInterface, Coroutines, Serialization, and HTTP networking.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="manual-footer">
+        <strong>My GPS Location v2.0.0 — User Manual</strong> · 100% Free &amp; Open Source Software (GPL-3.0)<br />
+        Map data © OpenStreetMap contributors (ODbL 1.0) · Vector tiles by OpenFreeMap · Source: github.com/AskJer/My-GPS-Location
+      </footer>
+    </main>
+  </div>
+
+  <!-- Interactive Lightbox for Web Viewing -->
+  <div id="lightbox" class="lightbox no-print" onclick="closeLightbox()" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <img id="lightbox-img" src="" alt="" />
+    <p id="lightbox-caption"></p>
+  </div>
+
+  <script>
+    function openLightbox(imgEl) {
+      var lb = document.getElementById('lightbox');
+      var lbImg = document.getElementById('lightbox-img');
+      var lbCap = document.getElementById('lightbox-caption');
+      lbImg.src = imgEl.src;
+      lbImg.alt = imgEl.alt || '';
+      var fig = imgEl.closest('figure');
+      var cap = fig ? fig.querySelector('figcaption') : null;
+      lbCap.textContent = cap ? cap.textContent : (imgEl.alt || '');
+      lb.classList.add('open');
+    }
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeLightbox();
+    });
+  </script>
+</body>
+</html>

@@ -22,6 +22,15 @@ Download the latest signed APK directly from **[GitHub Releases](https://github.
 
 ---
 
+## User Manual (Illustrated Guide)
+
+A comprehensive, screenshot-illustrated User Manual covering Android 15 setup, GPS emulation, joysticks, custom route drawing, live GPS tracking, location tagging with EXIF photos, offline maps, and local backups is available in both web and printable formats:
+
+* **Read Online (HTML Manual):** [https://askjer.github.io/My-GPS-Location/manual.html](https://askjer.github.io/My-GPS-Location/manual.html) *(source: [`docs/manual.html`](docs/manual.html))*
+* **Download Printable PDF (19 pages):** [`docs/My-GPS-Location-User-Manual.pdf`](https://github.com/AskJer/My-GPS-Location/raw/main/docs/My-GPS-Location-User-Manual.pdf) *(also attached to [GitHub Releases](https://github.com/AskJer/My-GPS-Location/releases/latest))*
+
+---
+
 ## Features
 
 ### Vector Street Maps, Dark Styles & Offline Regions
