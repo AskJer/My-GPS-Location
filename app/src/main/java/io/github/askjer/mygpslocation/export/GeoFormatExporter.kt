@@ -27,6 +27,9 @@ object GeoFormatExporter {
             wp.elevationMeters?.let {
                 sb.append("<ele>${String.format(Locale.US, "%.2f", it)}</ele>")
             }
+            wp.timestampMs?.let {
+                sb.append("<time>${formatIsoUtc(it)}</time>")
+            }
             sb.appendLine("</trkpt>")
         }
         sb.appendLine("    </trkseg>")

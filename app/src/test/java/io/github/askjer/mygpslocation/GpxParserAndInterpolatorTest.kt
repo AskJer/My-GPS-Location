@@ -1,5 +1,6 @@
 package io.github.askjer.mygpslocation
 
+import io.github.askjer.mygpslocation.export.GeoFormatExporter
 import io.github.askjer.mygpslocation.gpx.GpxParser
 import io.github.askjer.mygpslocation.gpx.GpxRouteInterpolator
 import io.github.askjer.mygpslocation.model.GeoPoint
@@ -97,5 +98,88 @@ class GpxParserAndInterpolatorTest {
         assertEquals(9, demo.waypoints.size)
         assertTrue(demo.totalDistanceMeters > 1_000.0)
         assertEquals(demo.startPoint, demo.endPoint)
+    }
+
+    @Test
+    fun `parses timestamps preserving stationary pauses and replays original timing`() {
+        val gpxXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <gpx version="1.1" creator="Test">
+              <trk>
+                <name>Timed Walk With Stop</name>
+                <trkseg>
+                  <trkpt lat="37.77000" lon="-122.42000"><ele>10.0</ele><time>2026-12-30T18:00:00Z</time></trkpt>
+                  <trkpt lat="37.77090" lon="-122.42000"><ele>20.0</ele><time>2026-12-30T18:00:10Z</time></trkpt>
+                  <trkpt lat="37.77090" lon="-122.42000"><ele>20.0</ele><time>2026-12-30T18:00:25Z</time></trkpt>
+                  <trkpt lat="37.77090" lon="-122.41900"><ele>25.0</ele><time>2026-12-30T18:00:35Z</time></trkpt>
+                </trkseg>
+              </trk>
+            </gpx>
+        """.trimIndent()
+
+        val route = GpxParser.parse(gpxXml.byteInputStream())
+        assertTrue(route.hasOriginalTiming)
+        assertEquals(4, route.waypoints.size) // pause point preserved!
+        assertEquals(35_000L, route.totalDurationMs)
+
+        val interp = GpxRouteInterpolator(route)
+        assertTrue(interp.hasOriginalTiming)
+        assertEquals(35_000L, interp.totalDurationMs)
+
+        // Midpoint of first 10s north segment (~100m -> ~10 m/s)
+        val seg1 = interp.sampleAtElapsedMs(5_000L, loop = false)
+        assertEquals(37.77045, seg1.point.latitude, 1e-4)
+        assertEquals(15.0, seg1.elevationMeters!!, 0.2)
+        assertTrue((seg1.speedMps ?: 0f) > 8.0f)
+        assertEquals(0f, seg1.bearingDegrees, 1.0f)
+        assertFalse(seg1.isFinished)
+
+        // Inside 15s stationary stop: speed 0, position stays at stop, bearing preserved (0° north)
+        val pause = interp.sampleAtElapsedMs(18_000L, loop = false)
+        assertEquals(37.77090, pause.point.latitude, 1e-5)
+        assertEquals(-122.42000, pause.point.longitude, 1e-5)
+        assertEquals(0f, pause.speedMps ?: -1f, 0.01f)
+        assertEquals(0f, pause.bearingDegrees, 1.0f)
+
+        // Moving east on final segment
+        val seg3 = interp.sampleAtElapsedMs(30_000L, loop = false)
+        assertEquals(90f, seg3.bearingDegrees, 2.0f)
+        assertTrue((seg3.speedMps ?: 0f) > 6.0f)
+
+        // Finish and loop wrap
+        val done = interp.sampleAtElapsedMs(40_000L, loop = false)
+        assertTrue(done.isFinished)
+        assertEquals(0f, done.speedMps ?: -1f, 0.01f)
+        assertEquals(1f, done.progressFraction, 1e-5f)
+
+        val wrapped = interp.sampleAtElapsedMs(40_000L, loop = true)
+        assertFalse(wrapped.isFinished)
+        assertEquals(5_000L, wrapped.elapsedTimeMs)
+
+        // Distance -> elapsed estimate lands on first segment midpoint (~5s)
+        val firstSegDist = route.waypoints[0].point.distanceMetersTo(route.waypoints[1].point)
+        val estimated = interp.estimateElapsedMsForDistance(firstSegDist / 2.0)
+        assertTrue(estimated in 4_500L..5_500L)
+
+        // Round-trip GPX export -> parse preserves timing
+        val exported = GeoFormatExporter.gpxRouteToGpx(route)
+        val reparsed = GpxParser.parse(exported.byteInputStream())
+        assertTrue(reparsed.hasOriginalTiming)
+        assertEquals(35_000L, reparsed.totalDurationMs)
+    }
+
+    @Test
+    fun `route without timestamps disables original timing`() {
+        val gpxXml = """
+            <gpx version="1.1">
+              <trk><trkseg>
+                <trkpt lat="37.77000" lon="-122.42000" />
+                <trkpt lat="37.77100" lon="-122.42000" />
+              </trkseg></trk>
+            </gpx>
+        """.trimIndent()
+        val route = GpxParser.parse(gpxXml.byteInputStream())
+        assertFalse(route.hasOriginalTiming)
+        assertEquals(0L, route.totalDurationMs)
     }
 }

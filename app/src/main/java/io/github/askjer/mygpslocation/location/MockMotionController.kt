@@ -23,7 +23,10 @@ data class GpxPlaybackControl(
     val isPaused: Boolean = false,
     val isLooping: Boolean = false,
     val speedMps: Float = MovementSpeedPreset.WALK.speedMps,
-    val distanceTraveledMeters: Double = 0.0
+    val distanceTraveledMeters: Double = 0.0,
+    val useOriginalTiming: Boolean = false,
+    val timeScale: Float = 1.0f,
+    val elapsedTimeMs: Long = 0L
 )
 
 /**
@@ -65,7 +68,8 @@ object MockMotionController {
                     interpolator = GpxRouteInterpolator(route),
                     isPlaying = false,
                     isPaused = false,
-                    distanceTraveledMeters = 0.0
+                    distanceTraveledMeters = 0.0,
+                    elapsedTimeMs = 0L
                 )
             }
         }
@@ -75,6 +79,8 @@ object MockMotionController {
         route: GpxRoute,
         speedMps: Float,
         looping: Boolean,
+        useOriginalTiming: Boolean = false,
+        timeScale: Float = 1.0f,
         resetDistance: Boolean = false
     ) {
         synchronized(lock) {
@@ -84,7 +90,9 @@ object MockMotionController {
             } else {
                 GpxRouteInterpolator(route)
             }
+            val effectiveOriginalTiming = useOriginalTiming && (interpolator?.hasOriginalTiming == true)
             val startDist = if (resetDistance || !sameRoute) 0.0 else gpxControl.distanceTraveledMeters
+            val startElapsed = if (resetDistance || !sameRoute) 0L else gpxControl.elapsedTimeMs
             gpxControl = GpxPlaybackControl(
                 route = route,
                 interpolator = interpolator,
@@ -92,7 +100,10 @@ object MockMotionController {
                 isPaused = false,
                 isLooping = looping,
                 speedMps = speedMps.coerceIn(0.2f, 100f),
-                distanceTraveledMeters = startDist
+                distanceTraveledMeters = startDist,
+                useOriginalTiming = effectiveOriginalTiming,
+                timeScale = timeScale.coerceIn(0.25f, 20f),
+                elapsedTimeMs = startElapsed
             )
             resetJoystick()
         }
@@ -112,6 +123,28 @@ object MockMotionController {
         }
     }
 
+    fun setRouteTimingMode(useOriginalTiming: Boolean) {
+        synchronized(lock) {
+            val interp = gpxControl.interpolator
+            val allowed = useOriginalTiming && (interp?.hasOriginalTiming == true)
+            val newElapsed = if (allowed && !gpxControl.useOriginalTiming && interp != null) {
+                interp.estimateElapsedMsForDistance(gpxControl.distanceTraveledMeters)
+            } else {
+                gpxControl.elapsedTimeMs
+            }
+            gpxControl = gpxControl.copy(
+                useOriginalTiming = allowed,
+                elapsedTimeMs = newElapsed
+            )
+        }
+    }
+
+    fun setRouteTimeScale(scale: Float) {
+        synchronized(lock) {
+            gpxControl = gpxControl.copy(timeScale = scale.coerceIn(0.25f, 20f))
+        }
+    }
+
     fun setRouteLooping(looping: Boolean) {
         synchronized(lock) {
             gpxControl = gpxControl.copy(isLooping = looping)
@@ -124,10 +157,24 @@ object MockMotionController {
         }
     }
 
+    fun setRouteElapsedAndDistance(elapsedTimeMs: Long, distanceMeters: Double) {
+        synchronized(lock) {
+            gpxControl = gpxControl.copy(
+                elapsedTimeMs = elapsedTimeMs.coerceAtLeast(0L),
+                distanceTraveledMeters = distanceMeters.coerceAtLeast(0.0)
+            )
+        }
+    }
+
     fun stopRoutePlayback(keepLoadedRoute: Boolean = true) {
         synchronized(lock) {
             gpxControl = if (keepLoadedRoute) {
-                gpxControl.copy(isPlaying = false, isPaused = false, distanceTraveledMeters = 0.0)
+                gpxControl.copy(
+                    isPlaying = false,
+                    isPaused = false,
+                    distanceTraveledMeters = 0.0,
+                    elapsedTimeMs = 0L
+                )
             } else {
                 GpxPlaybackControl()
             }

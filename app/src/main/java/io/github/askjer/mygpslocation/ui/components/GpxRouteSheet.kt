@@ -46,12 +46,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.askjer.mygpslocation.export.HtmlReportExporter
 import io.github.askjer.mygpslocation.gpx.GpxRoute
 import io.github.askjer.mygpslocation.location.GeoMovementMath
 import io.github.askjer.mygpslocation.location.MockLocationState
 import io.github.askjer.mygpslocation.location.MockMode
 import io.github.askjer.mygpslocation.location.MovementSpeedPreset
+import java.util.Locale
 import kotlin.math.abs
+
+private val ReplayTimeScales = listOf(1f, 2f, 5f, 10f)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -60,6 +64,8 @@ fun GpxRouteSheet(
     mockState: MockLocationState,
     speedMps: Float,
     isLooping: Boolean,
+    useOriginalTiming: Boolean,
+    timeScale: Float,
     onImportGpxFile: () -> Unit,
     onStartDrawRoute: () -> Unit,
     onCreateDemoRoute: () -> Unit,
@@ -70,6 +76,8 @@ fun GpxRouteSheet(
     onClearRoute: () -> Unit,
     onSpeedChanged: (Float) -> Unit,
     onLoopingChanged: (Boolean) -> Unit,
+    onUseOriginalTimingChanged: (Boolean) -> Unit,
+    onTimeScaleChanged: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
     val isPlayingThisRoute = mockState.isMocking && mockState.mode == MockMode.GPX_ROUTE
@@ -173,8 +181,14 @@ fun GpxRouteSheet(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            val summaryMeta = buildString {
+                                append("${loadedRoute.waypoints.size} points · ${GeoMovementMath.formatDistance(loadedRoute.totalDistanceMeters)}")
+                                if (loadedRoute.hasOriginalTiming) {
+                                    append(" · ${HtmlReportExporter.formatDuration(loadedRoute.totalDurationMs)}")
+                                }
+                            }
                             Text(
-                                text = "${loadedRoute.waypoints.size} points · ${GeoMovementMath.formatDistance(loadedRoute.totalDistanceMeters)}",
+                                text = summaryMeta,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -216,8 +230,13 @@ fun GpxRouteSheet(
                                 progress = { mockState.gpxProgress.coerceIn(0f, 1f) },
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            val progressText = if (mockState.gpxUseOriginalTiming && mockState.gpxTotalDurationMs > 0L) {
+                                "${formatClockMs(mockState.gpxElapsedTimeMs)} / ${formatClockMs(mockState.gpxTotalDurationMs)} · ${GeoMovementMath.formatDistance(mockState.gpxDistanceTraveledMeters)} (${(mockState.gpxProgress * 100f).toInt()}%)"
+                            } else {
+                                "${GeoMovementMath.formatDistance(mockState.gpxDistanceTraveledMeters)} / ${GeoMovementMath.formatDistance(mockState.gpxTotalDistanceMeters)} (${(mockState.gpxProgress * 100f).toInt()}%)"
+                            }
                             Text(
-                                text = "${GeoMovementMath.formatDistance(mockState.gpxDistanceTraveledMeters)} / ${GeoMovementMath.formatDistance(mockState.gpxTotalDistanceMeters)} (${(mockState.gpxProgress * 100f).toInt()}%)",
+                                text = progressText,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -226,37 +245,95 @@ fun GpxRouteSheet(
                     }
                 }
 
-                // Speed selector
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Playback Speed", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = GeoMovementMath.formatSpeed(speedMps),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        MovementSpeedPreset.entries.forEach { preset ->
+                val timingAvailable = loadedRoute.hasOriginalTiming
+                val activeOriginalTiming = timingAvailable && useOriginalTiming
+
+                if (timingAvailable) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Replay Pacing", style = MaterialTheme.typography.bodyMedium)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             FilterChip(
-                                selected = abs(speedMps - preset.speedMps) < 0.25f,
-                                onClick = { onSpeedChanged(preset.speedMps) },
-                                label = { Text(preset.label, maxLines = 1, softWrap = false) }
+                                selected = activeOriginalTiming,
+                                onClick = { onUseOriginalTimingChanged(true) },
+                                label = { Text("Original Timing", maxLines = 1, softWrap = false) }
+                            )
+                            FilterChip(
+                                selected = !activeOriginalTiming,
+                                onClick = { onUseOriginalTimingChanged(false) },
+                                label = { Text("Constant Speed", maxLines = 1, softWrap = false) }
                             )
                         }
                     }
-                    @Suppress("DEPRECATION")
-                    Slider(
-                        value = speedMps.coerceIn(0.5f, 40f),
-                        onValueChange = onSpeedChanged,
-                        valueRange = 0.5f..40f
-                    )
+                }
+
+                if (activeOriginalTiming) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Time Scale", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = formatReplayScale(timeScale),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            ReplayTimeScales.forEach { scale ->
+                                FilterChip(
+                                    selected = abs(timeScale - scale) < 0.05f,
+                                    onClick = { onTimeScaleChanged(scale) },
+                                    label = { Text(formatReplayScale(scale), maxLines = 1, softWrap = false) }
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Replays recorded pacing, pauses & speeds while stamping each fix with current Android system time.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    // Constant speed selector
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Playback Speed", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = GeoMovementMath.formatSpeed(speedMps),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            MovementSpeedPreset.entries.forEach { preset ->
+                                FilterChip(
+                                    selected = abs(speedMps - preset.speedMps) < 0.25f,
+                                    onClick = { onSpeedChanged(preset.speedMps) },
+                                    label = { Text(preset.label, maxLines = 1, softWrap = false) }
+                                )
+                            }
+                        }
+                        @Suppress("DEPRECATION")
+                        Slider(
+                            value = speedMps.coerceIn(0.5f, 40f),
+                            onValueChange = onSpeedChanged,
+                            valueRange = 0.5f..40f
+                        )
+                    }
                 }
 
                 Row(
@@ -341,5 +418,25 @@ fun GpxRouteSheet(
                 }
             }
         }
+    }
+}
+
+internal fun formatClockMs(ms: Long): String {
+    val totalSeconds = (ms.coerceAtLeast(0L) / 1000L)
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%02d:%02d", minutes, seconds)
+    }
+}
+
+private fun formatReplayScale(scale: Float): String {
+    return if (scale == scale.toInt().toFloat()) {
+        "${scale.toInt()}×"
+    } else {
+        "${scale}×"
     }
 }

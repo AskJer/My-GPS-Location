@@ -29,6 +29,10 @@ data class MockLocationState(
     val gpxIsPaused: Boolean = false,
     val gpxIsLooping: Boolean = false,
     val gpxFinished: Boolean = false,
+    val gpxUseOriginalTiming: Boolean = false,
+    val gpxElapsedTimeMs: Long = 0L,
+    val gpxTotalDurationMs: Long = 0L,
+    val gpxTimeScale: Float = 1.0f,
     val errorMessage: String? = null,
     val requiresMockPermission: Boolean = false
 )

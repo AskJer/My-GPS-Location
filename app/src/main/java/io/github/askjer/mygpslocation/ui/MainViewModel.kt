@@ -105,6 +105,8 @@ data class MainUiState(
     val loadedGpxRoute: GpxRoute? = null,
     val gpxSpeedMps: Float = MovementSpeedPreset.WALK.speedMps,
     val gpxLooping: Boolean = false,
+    val gpxUseOriginalTiming: Boolean = false,
+    val gpxTimeScale: Float = 1.0f,
     val showDevOptionsDialog: Boolean = false,
     val showSavedLocationsSheet: Boolean = false,
     val savedLocationsInitialTab: Int = 0,
@@ -601,10 +603,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         val route = GpxRoute(
             name = log.title,
-            waypoints = log.points.map { GpxWaypoint(it.toGeoPoint(), it.altitudeMeters) },
+            waypoints = log.points.map {
+                GpxWaypoint(
+                    point = it.toGeoPoint(),
+                    elevationMeters = it.altitudeMeters,
+                    timestampMs = it.timestampMs
+                )
+            },
             totalDistanceMeters = log.totalDistanceMeters
         )
-        applyLoadedRoute(route)
+        applyLoadedRoute(route, preferOriginalTiming = route.hasOriginalTiming)
         _uiState.update { it.copy(viewingTrackId = null, showGpxSheet = true) }
     }
 
@@ -1665,12 +1673,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showSnackbar("Created demo GPX loop around current map view")
     }
 
-    private fun applyLoadedRoute(route: GpxRoute) {
+    private fun applyLoadedRoute(
+        route: GpxRoute,
+        preferOriginalTiming: Boolean = false
+    ) {
         userManuallyPositioned = true
         MockMotionController.setLoadedRoute(route)
+        val useTiming = preferOriginalTiming && route.hasOriginalTiming
+        MockMotionController.setRouteTimingMode(useTiming)
         _uiState.update {
             it.copy(
                 loadedGpxRoute = route,
+                gpxUseOriginalTiming = useTiming,
                 selectedPoint = route.startPoint,
                 hasPositionedMap = true,
                 selectedLabel = route.name,
@@ -1704,10 +1718,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val shouldReset = mock.gpxFinished || mock.mode != MockMode.GPX_ROUTE
         _uiState.update { it.copy(isJoystickVisible = false) }
+        val useTiming = state.gpxUseOriginalTiming && route.hasOriginalTiming
         MockMotionController.startRoutePlayback(
             route = route,
             speedMps = state.gpxSpeedMps,
             looping = state.gpxLooping,
+            useOriginalTiming = useTiming,
+            timeScale = state.gpxTimeScale,
             resetDistance = shouldReset
         )
         MockLocationService.startOrUpdate(
@@ -1739,10 +1756,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun restartGpxPlayback() {
         val state = _uiState.value
         val route = state.loadedGpxRoute ?: return
+        val useTiming = state.gpxUseOriginalTiming && route.hasOriginalTiming
         MockMotionController.startRoutePlayback(
             route = route,
             speedMps = state.gpxSpeedMps,
             looping = state.gpxLooping,
+            useOriginalTiming = useTiming,
+            timeScale = state.gpxTimeScale,
             resetDistance = true
         )
         if (!state.mockState.isMocking) {
@@ -1761,9 +1781,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         MockMotionController.setRouteLooping(looping)
     }
 
+    fun setGpxUseOriginalTiming(useOriginalTiming: Boolean) {
+        val route = _uiState.value.loadedGpxRoute
+        val allowed = useOriginalTiming && (route?.hasOriginalTiming == true)
+        _uiState.update { it.copy(gpxUseOriginalTiming = allowed) }
+        MockMotionController.setRouteTimingMode(allowed)
+    }
+
+    fun setGpxTimeScale(scale: Float) {
+        val clamped = scale.coerceIn(0.25f, 20f)
+        _uiState.update { it.copy(gpxTimeScale = clamped) }
+        MockMotionController.setRouteTimeScale(clamped)
+    }
+
     fun clearLoadedGpxRoute() {
         MockMotionController.stopRoutePlayback(keepLoadedRoute = false)
-        _uiState.update { it.copy(loadedGpxRoute = null) }
+        _uiState.update { it.copy(loadedGpxRoute = null, gpxUseOriginalTiming = false) }
     }
 
     private fun resolveDisplayName(uri: Uri): String? {

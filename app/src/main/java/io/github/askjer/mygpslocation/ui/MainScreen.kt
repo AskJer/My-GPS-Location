@@ -763,6 +763,8 @@ fun MainScreen(
             mockState = state.mockState,
             speedMps = state.gpxSpeedMps,
             isLooping = state.gpxLooping,
+            useOriginalTiming = state.gpxUseOriginalTiming,
+            timeScale = state.gpxTimeScale,
             onImportGpxFile = onPickGpxFile,
             onStartDrawRoute = viewModel::startDrawRouteMode,
             onCreateDemoRoute = viewModel::createDemoRouteAtCurrentCenter,
@@ -783,6 +785,8 @@ fun MainScreen(
             onClearRoute = viewModel::clearLoadedGpxRoute,
             onSpeedChanged = viewModel::setGpxSpeed,
             onLoopingChanged = viewModel::setGpxLooping,
+            onUseOriginalTimingChanged = viewModel::setGpxUseOriginalTiming,
+            onTimeScaleChanged = viewModel::setGpxTimeScale,
             onDismiss = { viewModel.setShowGpxSheet(false) }
         )
     }

@@ -5,6 +5,9 @@ import io.github.askjer.mygpslocation.model.GeoPoint
 import org.w3c.dom.Element
 import org.w3c.dom.NodeList
 import java.io.InputStream
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
@@ -101,7 +104,19 @@ object GpxParser {
             } else {
                 null
             }
-            result.add(GpxWaypoint(point = point, elevationMeters = elevation))
+            val timeNodes = element.getElementsByTagName("time")
+            val timestampMs = if (timeNodes.length > 0) {
+                parseIsoTimestampMs(timeNodes.item(0)?.textContent?.trim())
+            } else {
+                null
+            }
+            result.add(
+                GpxWaypoint(
+                    point = point,
+                    elevationMeters = elevation,
+                    timestampMs = timestampMs
+                )
+            )
         }
         return result
     }
@@ -128,7 +143,10 @@ object GpxParser {
         for (i in 1 until points.size) {
             val candidate = points[i]
             val previous = filtered.last()
-            if (previous.point.distanceMetersTo(candidate.point) >= 0.25) {
+            val hasTimeAdvance = previous.timestampMs != null &&
+                candidate.timestampMs != null &&
+                candidate.timestampMs > previous.timestampMs
+            if (hasTimeAdvance || previous.point.distanceMetersTo(candidate.point) >= 0.25) {
                 filtered.add(candidate)
             }
         }
@@ -141,6 +159,33 @@ object GpxParser {
             total += waypoints[i - 1].point.distanceMetersTo(waypoints[i].point)
         }
         return total
+    }
+
+    private fun parseIsoTimestampMs(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        val normalized = if (raw.endsWith("Z", ignoreCase = true)) {
+            raw.dropLast(1) + "+0000"
+        } else {
+            // Normalize ISO-8601 offset "+HH:MM" / "-HH:MM" to "+HHMM" for API 24 compatibility.
+            Regex("""([+-]\d{2}):(\d{2})$""").replace(raw, "$1$2")
+        }
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+            "yyyy-MM-dd'T'HH:mm:ssZ",
+            "yyyy-MM-dd'T'HH:mm:ss"
+        )
+        for (pattern in patterns) {
+            try {
+                val fmt = SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val parsed = fmt.parse(normalized)
+                if (parsed != null) return parsed.time
+            } catch (_: Exception) {
+            }
+        }
+        return null
     }
 
     private fun DocumentBuilderFactory.setFeatureSafe(name: String, value: Boolean) {

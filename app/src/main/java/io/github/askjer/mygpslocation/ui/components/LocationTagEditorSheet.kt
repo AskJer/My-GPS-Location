@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -312,7 +311,6 @@ fun LocationZoomPromptDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
@@ -334,7 +332,7 @@ fun LocationZoomPromptDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (isCompactHeight) 160.dp else 210.dp)
+                        .height(if (isCompactHeight) 150.dp else 185.dp)
                 )
 
                 Row(
@@ -360,7 +358,7 @@ fun LocationZoomPromptDialog(
 
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     ZoomPresets.forEach { (label, presetZoom) ->
@@ -370,7 +368,9 @@ fun LocationZoomPromptDialog(
                             label = {
                                 Text(
                                     text = "$label (${presetZoom.toInt()})",
-                                    style = MaterialTheme.typography.labelSmall
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         )

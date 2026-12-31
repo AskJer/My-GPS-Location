@@ -29,6 +29,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToLong
 
 /**
  * Foreground service that registers Android LocationManager test providers and
@@ -275,6 +276,10 @@ class MockLocationService : Service() {
                 var gpxPaused = false
                 var gpxLooping = false
                 var gpxFinished = false
+                var gpxUseOriginalTiming = false
+                var gpxElapsedTimeMs = 0L
+                var gpxTotalDurationMs = 0L
+                var gpxTimeScale = 1.0f
 
                 if (gpx.isPlaying && gpx.route != null && gpx.interpolator != null) {
                     activeMode = MockMode.GPX_ROUTE
@@ -282,15 +287,37 @@ class MockLocationService : Service() {
                     gpxTotalDist = gpx.interpolator.totalDistanceMeters
                     gpxPaused = gpx.isPaused
                     gpxLooping = gpx.isLooping
+                    gpxTimeScale = gpx.timeScale
 
-                    val nextDist = if (!gpx.isPaused) {
-                        gpx.distanceTraveledMeters + (gpx.speedMps.toDouble() * dtSeconds)
+                    val sample = if (gpx.useOriginalTiming && gpx.interpolator.hasOriginalTiming) {
+                        gpxUseOriginalTiming = true
+                        gpxTotalDurationMs = gpx.interpolator.totalDurationMs
+                        val nextElapsedMs = if (!gpx.isPaused) {
+                            gpx.elapsedTimeMs + (dtSeconds * 1000.0 * gpx.timeScale).roundToLong()
+                        } else {
+                            gpx.elapsedTimeMs
+                        }
+                        val timedSample = gpx.interpolator.sampleAtElapsedMs(
+                            elapsedMs = nextElapsedMs,
+                            loop = gpx.isLooping
+                        )
+                        val sampledElapsed = timedSample.elapsedTimeMs ?: nextElapsedMs
+                        MockMotionController.setRouteElapsedAndDistance(
+                            elapsedTimeMs = sampledElapsed,
+                            distanceMeters = timedSample.distanceTraveledMeters
+                        )
+                        gpxElapsedTimeMs = sampledElapsed
+                        timedSample
                     } else {
-                        gpx.distanceTraveledMeters
+                        val nextDist = if (!gpx.isPaused) {
+                            gpx.distanceTraveledMeters + (gpx.speedMps.toDouble() * dtSeconds)
+                        } else {
+                            gpx.distanceTraveledMeters
+                        }
+                        val distSample = gpx.interpolator.sampleAt(nextDist, loop = gpx.isLooping)
+                        MockMotionController.setRouteDistance(distSample.distanceTraveledMeters)
+                        distSample
                     }
-
-                    val sample = gpx.interpolator.sampleAt(nextDist, loop = gpx.isLooping)
-                    MockMotionController.setRouteDistance(sample.distanceTraveledMeters)
 
                     basePoint = sample.point
                     currentTarget = basePoint
@@ -298,7 +325,13 @@ class MockLocationService : Service() {
                     baseAltitude = sample.elevationMeters ?: config.altitudeMeters
                     bearingDeg = sample.bearingDegrees
                     lastBearingDeg = bearingDeg
-                    speedMps = if (gpx.isPaused || sample.isFinished) 0f else gpx.speedMps
+                    speedMps = if (gpx.isPaused || sample.isFinished) {
+                        0f
+                    } else if (gpxUseOriginalTiming) {
+                        sample.speedMps ?: 0f
+                    } else {
+                        gpx.speedMps
+                    }
                     gpxDistTraveled = sample.distanceTraveledMeters
                     gpxProgress = sample.progressFraction
                     gpxFinished = sample.isFinished
@@ -381,7 +414,11 @@ class MockLocationService : Service() {
                             gpxProgress = gpxProgress,
                             gpxIsPaused = gpxPaused,
                             gpxIsLooping = gpxLooping,
-                            gpxFinished = gpxFinished
+                            gpxFinished = gpxFinished,
+                            gpxUseOriginalTiming = gpxUseOriginalTiming,
+                            gpxElapsedTimeMs = gpxElapsedTimeMs,
+                            gpxTotalDurationMs = gpxTotalDurationMs,
+                            gpxTimeScale = gpxTimeScale
                         )
                     }
 
@@ -392,7 +429,11 @@ class MockLocationService : Service() {
                         val summary = when (activeMode) {
                             MockMode.GPX_ROUTE -> {
                                 val pct = (gpxProgress * 100f).toInt()
-                                "${gpxRouteName ?: "GPX Route"} · $pct%"
+                                if (gpxUseOriginalTiming) {
+                                    "${gpxRouteName ?: "GPX Replay"} · ${formatScale(gpxTimeScale)} · $pct%"
+                                } else {
+                                    "${gpxRouteName ?: "GPX Route"} · $pct%"
+                                }
                             }
                             MockMode.JOYSTICK -> "Joystick · ${GeoMovementMath.formatSpeed(speedMps)}"
                             MockMode.STATIC -> null
@@ -556,6 +597,14 @@ class MockLocationService : Service() {
                 stopPendingIntent
             )
             .build()
+    }
+
+    private fun formatScale(scale: Float): String {
+        return if (scale == scale.toInt().toFloat()) {
+            "${scale.toInt()}×"
+        } else {
+            "${scale}×"
+        }
     }
 
     companion object {

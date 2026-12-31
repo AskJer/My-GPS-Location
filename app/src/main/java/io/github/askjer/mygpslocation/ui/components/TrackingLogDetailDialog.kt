@@ -169,12 +169,14 @@ fun TrackingLogDetailDialog(
                 ) {
                     StatChip(
                         label = "Avg Speed",
-                        value = GeoMovementMath.formatSpeed(log.averageSpeedMps),
+                        value = String.format(Locale.US, "%.1f m/s", log.averageSpeedMps),
+                        subValue = String.format(Locale.US, "%.0f km/h", log.averageSpeedMps * 3.6),
                         modifier = Modifier.weight(1f)
                     )
                     StatChip(
                         label = "Max Speed",
-                        value = GeoMovementMath.formatSpeed(log.maxSpeedMps),
+                        value = String.format(Locale.US, "%.1f m/s", log.maxSpeedMps),
+                        subValue = String.format(Locale.US, "%.0f km/h", log.maxSpeedMps * 3.6),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -417,7 +419,8 @@ fun TrackingLogDetailDialog(
 private fun StatChip(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subValue: String? = null
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -444,6 +447,16 @@ private fun StatChip(
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
+            if (subValue != null) {
+                Text(
+                    text = subValue,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

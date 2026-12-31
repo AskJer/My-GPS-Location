@@ -114,6 +114,14 @@ fun MockControlSheet(
                                 val statusHeading = when {
                                     isGpxMode && mockState.gpxFinished -> "GPX Route Complete"
                                     isGpxMode && mockState.gpxIsPaused -> "GPX Route Paused"
+                                    isGpxMode && mockState.gpxUseOriginalTiming -> {
+                                        val scaleLabel = if (mockState.gpxTimeScale == mockState.gpxTimeScale.toInt().toFloat()) {
+                                            "${mockState.gpxTimeScale.toInt()}×"
+                                        } else {
+                                            "${mockState.gpxTimeScale}×"
+                                        }
+                                        "GPX Replay · $scaleLabel · ${formatClockMs(mockState.gpxElapsedTimeMs)} / ${formatClockMs(mockState.gpxTotalDurationMs)}"
+                                    }
                                     isGpxMode -> "GPX Route Playing · ${(mockState.gpxProgress * 100f).toInt()}%"
                                     isJoystickMode -> "Joystick Moving · ${GeoMovementMath.cardinalDirection(mockState.currentBearingDeg)} ${mockState.currentBearingDeg.toInt()}°"
                                     else -> "GPS Emulation Active"

@@ -1,0 +1,6 @@
+Original Timing replay mode, Android 15 layout polish & updated user manual:
+• Original Timing replay mode for tracking logs and timestamped .gpx files (preserves recorded pacing, pauses & variable speeds with 1×–10× time scale while stamping current Android system time on every fix)
+• Fix clipped footer text in the Developer Options setup dialog on taller screens
+• Show all four map zoom presets (City, Area, Street, Close) without scrolling in the save-time zoom prompt
+• Split Avg Speed and Max Speed stats onto two clean lines (m/s and km/h) so values never truncate
+• Refreshed User Manual HTML & PDF screenshots and documentation
