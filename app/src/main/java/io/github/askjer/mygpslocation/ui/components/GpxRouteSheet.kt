@@ -2,6 +2,9 @@ package io.github.askjer.mygpslocation.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +12,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -47,7 +53,7 @@ import io.github.askjer.mygpslocation.location.MockMode
 import io.github.askjer.mygpslocation.location.MovementSpeedPreset
 import kotlin.math.abs
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GpxRouteSheet(
     loadedRoute: GpxRoute?,
@@ -79,10 +85,11 @@ fun GpxRouteSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = "GPX Route Playback",
@@ -97,20 +104,21 @@ fun GpxRouteSheet(
             )
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
                     onClick = onImportGpxFile,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.FileOpen,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Import")
+                    Text("Import", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
 
                 FilledTonalButton(
@@ -118,28 +126,30 @@ fun GpxRouteSheet(
                         onDismiss()
                         onStartDrawRoute()
                     },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.EditLocationAlt,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Draw")
+                    Text("Draw", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
 
                 OutlinedButton(
                     onClick = onCreateDemoRoute,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoFixHigh,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Demo")
+                    Text("Demo", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -153,44 +163,51 @@ fun GpxRouteSheet(
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(12.dp)
                     ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = loadedRoute.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${loadedRoute.waypoints.size} points · ${GeoMovementMath.formatDistance(loadedRoute.totalDistanceMeters)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = loadedRoute.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
+                            OutlinedButton(
+                                onClick = onExportLoadedGpx,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Text(
-                                    text = "${loadedRoute.waypoints.size} points · ${GeoMovementMath.formatDistance(loadedRoute.totalDistanceMeters)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Export .GPX", maxLines = 1, softWrap = false)
                             }
-                            Row {
-                                TextButton(onClick = onExportLoadedGpx) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(".GPX")
-                                }
-                                TextButton(onClick = onClearRoute) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Clear")
-                                }
+                            TextButton(
+                                onClick = onClearRoute,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Clear", maxLines = 1, softWrap = false)
                             }
                         }
 
@@ -221,12 +238,16 @@ fun GpxRouteSheet(
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         MovementSpeedPreset.entries.forEach { preset ->
                             FilterChip(
                                 selected = abs(speedMps - preset.speedMps) < 0.25f,
                                 onClick = { onSpeedChanged(preset.speedMps) },
-                                label = { Text(preset.label) }
+                                label = { Text(preset.label, maxLines = 1, softWrap = false) }
                             )
                         }
                     }
@@ -243,7 +264,7 @@ fun GpxRouteSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text("Loop Route Continuously", style = MaterialTheme.typography.bodyMedium)
                         Text(
                             text = "Automatically restarts from waypoint 1 after reaching the destination.",
@@ -258,12 +279,13 @@ fun GpxRouteSheet(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (isPlayingThisRoute && !isPaused && !isFinished) {
                         FilledTonalButton(
                             onClick = onPauseRoute,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
@@ -271,8 +293,8 @@ fun GpxRouteSheet(
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pause")
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Pause", maxLines = 1, softWrap = false)
                         }
                     } else {
                         Button(
@@ -280,6 +302,7 @@ fun GpxRouteSheet(
                                 onStartOrResumeRoute()
                                 onDismiss()
                             },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
@@ -287,26 +310,32 @@ fun GpxRouteSheet(
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                when {
-                                    isPaused -> "Resume Route"
-                                    isFinished -> "Replay Route"
+                                text = when {
+                                    isPaused -> "Resume"
+                                    isFinished -> "Replay"
                                     else -> "Play Route"
-                                }
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     if (isPlayingThisRoute) {
-                        OutlinedButton(onClick = onRestartRoute) {
+                        OutlinedButton(
+                            onClick = onRestartRoute,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Outlined.Replay,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Restart")
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Restart", maxLines = 1, softWrap = false)
                         }
                     }
                 }

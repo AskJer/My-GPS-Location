@@ -6,14 +6,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -87,6 +91,7 @@ fun LocationTagEditorSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    @Suppress("DEPRECATION")
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -132,14 +137,17 @@ fun LocationTagEditorSheet(
                             )
                         }
                     }
-                    TextButton(onClick = onSnapToCurrentGps) {
+                    TextButton(
+                        onClick = onSnapToCurrentGps,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.MyLocation,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Use GPS")
+                        Text("Use GPS", maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -170,33 +178,35 @@ fun LocationTagEditorSheet(
                 )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedButton(
                         onClick = onTakePhoto,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoCamera,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Take Photo")
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Camera", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
 
                     OutlinedButton(
                         onClick = onPickGalleryPhoto,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoLibrary,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Gallery")
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Gallery", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -239,20 +249,27 @@ fun LocationTagEditorSheet(
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(0.85f)
                 ) {
-                    Text("Cancel")
+                    Text("Cancel", maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = onProceedToZoomPrompt,
-                    modifier = Modifier.weight(1.4f)
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1.45f)
                 ) {
-                    Text("Next: Set Map Zoom")
+                    Text(
+                        text = "Next: Map Zoom",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -285,13 +302,18 @@ fun LocationZoomPromptDialog(
         )
     }
 
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 640
+
     AlertDialog(
         onDismissRequest = onBack,
         title = { Text("Set Map Zoom Level") },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
                 Text(
                     text = "Choose how closely the map should frame this tagged location in the saved record and HTML export.",
@@ -312,7 +334,7 @@ fun LocationZoomPromptDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
+                        .height(if (isCompactHeight) 160.dp else 210.dp)
                 )
 
                 Row(
@@ -357,13 +379,19 @@ fun LocationZoomPromptDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirmSave(zoom) }) {
-                Text("Save Record")
+            Button(
+                onClick = { onConfirmSave(zoom) },
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Text("Save Record", maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
-            TextButton(onClick = onBack) {
-                Text("Back")
+            TextButton(
+                onClick = onBack,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+            ) {
+                Text("Back", maxLines = 1, softWrap = false)
             }
         }
     )

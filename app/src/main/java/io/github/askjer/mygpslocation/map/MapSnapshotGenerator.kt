@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import io.github.askjer.mygpslocation.model.GeoPoint
 import io.github.askjer.mygpslocation.model.TrackPoint
 import io.github.askjer.mygpslocation.model.TrackWaypoint
@@ -41,7 +42,7 @@ object MapSnapshotGenerator {
         widthPx: Int = 960,
         heightPx: Int = 600
     ): Bitmap? {
-        if (!point.isValid()) return null
+        if (!point.isValid() || Build.VERSION.SDK_INT <= Build.VERSION_CODES.N_MR1) return null
         val options = MapSnapshotter.Options(widthPx, heightPx)
             .withStyleBuilder(Style.Builder().fromUri(styleUri))
             .withCameraPosition(
@@ -67,7 +68,7 @@ object MapSnapshotGenerator {
         widthPx: Int = 1080,
         heightPx: Int = 680
     ): Bitmap? {
-        if (points.isEmpty()) return null
+        if (points.isEmpty() || Build.VERSION.SDK_INT <= Build.VERSION_CODES.N_MR1) return null
 
         val options = MapSnapshotter.Options(widthPx, heightPx)
             .withStyleBuilder(Style.Builder().fromUri(styleUri))

@@ -1,0 +1,5 @@
+Small-screen layout polish & Android 7 stability fix:
+• Zero-GL OpenStreetMap raster map fallback on Android 7.x (API 24–25) to avoid legacy Qualcomm Adreno 3xx OpenGL ES / KGSL driver crashes
+• Compact, single-line button layouts across every sheet and dialog on narrow (320dp) and short screens (no mid-word wrapping)
+• 2x2 quick-action FAB grid on short displays so buttons never collide with the search bar
+• All 4 Library tabs visible without horizontal cutoff on small screens, full Alt/Acc row on the GPS control card, and auto-dismissing keyboard after search selection

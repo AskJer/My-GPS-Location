@@ -2,12 +2,14 @@ package io.github.askjer.mygpslocation.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -73,8 +75,10 @@ fun MockControlSheet(
         activeTarget != null &&
         activeTarget.distanceMetersTo(selectedPoint) > 3.0
 
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 640
+
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(22.dp),
         shadowElevation = 10.dp,
         tonalElevation = 3.dp,
         color = MaterialTheme.colorScheme.surface,
@@ -83,8 +87,8 @@ fun MockControlSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(if (isCompactHeight) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 7.dp else 10.dp)
         ) {
             if (mockState.isMocking) {
                 Surface(
@@ -234,20 +238,16 @@ fun MockControlSheet(
                     val displayPoint = activeTarget.takeIf { isGpxMode || isJoystickMode } ?: selectedPoint
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = String.format(
-                                Locale.US,
-                                "%s · Alt %.0fm · Acc %.0fm",
-                                displayPoint.format(config.coordinateFormat, 5),
-                                config.altitudeMeters,
-                                config.accuracyMeters
-                            ),
+                            text = displayPoint.format(config.coordinateFormat, 5),
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
@@ -274,6 +274,19 @@ fun MockControlSheet(
                             )
                         }
                     }
+                    Text(
+                        text = String.format(
+                            Locale.US,
+                            "Alt %.0fm · Acc %.0fm",
+                            config.altitudeMeters,
+                            config.accuracyMeters
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
 
                 IconButton(onClick = onToggleFavorite) {
@@ -298,13 +311,15 @@ fun MockControlSheet(
             }
 
             if (mockState.isMocking) {
+                val hasSecondaryAction = isGpxMode || movedAwayFromActive
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (isGpxMode) {
                         FilledTonalButton(
                             onClick = onToggleGpxPauseResume,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
@@ -316,18 +331,22 @@ fun MockControlSheet(
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                when {
+                                text = when {
                                     mockState.gpxFinished -> "Replay"
                                     mockState.gpxIsPaused -> "Resume"
                                     else -> "Pause"
-                                }
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     } else if (movedAwayFromActive) {
                         FilledTonalButton(
                             onClick = onStartOrUpdateMock,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
@@ -335,8 +354,13 @@ fun MockControlSheet(
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Move Here")
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Move Here",
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
@@ -346,6 +370,7 @@ fun MockControlSheet(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError
                         ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
@@ -353,13 +378,19 @@ fun MockControlSheet(
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Stop Mocking")
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (hasSecondaryAction) "Stop Mock" else "Stop Mocking",
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             } else {
                 Button(
                     onClick = onStartOrUpdateMock,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
@@ -368,7 +399,12 @@ fun MockControlSheet(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Start GPS Emulation Here")
+                    Text(
+                        text = "Start GPS Emulation Here",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

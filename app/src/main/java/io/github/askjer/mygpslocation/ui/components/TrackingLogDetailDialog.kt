@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -279,15 +280,16 @@ fun TrackingLogDetailDialog(
                             }
                             onExportHtml()
                         },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Download,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save HTML")
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Save HTML", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = {
@@ -296,15 +298,16 @@ fun TrackingLogDetailDialog(
                             }
                             onShareHtml()
                         },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Share,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share HTML")
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Share HTML", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -313,9 +316,9 @@ fun TrackingLogDetailDialog(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    AssistChip(onClick = onExportGpx, label = { Text(".GPX") })
-                    AssistChip(onClick = onExportKml, label = { Text(".KML") })
-                    AssistChip(onClick = onExportGeoJson, label = { Text("GeoJSON") })
+                    AssistChip(onClick = onExportGpx, label = { Text(".GPX", maxLines = 1, softWrap = false) })
+                    AssistChip(onClick = onExportKml, label = { Text(".KML", maxLines = 1, softWrap = false) })
+                    AssistChip(onClick = onExportGeoJson, label = { Text("GeoJSON", maxLines = 1, softWrap = false) })
                     AssistChip(
                         onClick = onToggleOverlayOnMainMap,
                         leadingIcon = {
@@ -326,37 +329,48 @@ fun TrackingLogDetailDialog(
                             )
                         },
                         label = {
-                            Text(if (isShownOnMainMap) "Hide on Map" else "Show on Map")
+                            Text(
+                                text = if (isShownOnMainMap) "Hide on Map" else "Show on Map",
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     )
                 }
 
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (log.points.size >= 2) {
-                        TextButton(onClick = onReplayAsGpxMock) {
+                        TextButton(
+                            onClick = onReplayAsGpxMock,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Outlined.PlayArrow,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Load as GPX Mock")
+                            Text("Replay as GPX", maxLines = 1, softWrap = false)
                         }
                     } else {
                         Spacer(modifier = Modifier.width(1.dp))
                     }
-                    TextButton(onClick = onDelete) {
+                    TextButton(
+                        onClick = onDelete,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                        Text("Delete", color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -417,12 +431,18 @@ private fun StatChip(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

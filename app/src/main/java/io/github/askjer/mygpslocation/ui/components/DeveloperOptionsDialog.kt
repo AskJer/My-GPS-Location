@@ -2,12 +2,17 @@ package io.github.askjer.mygpslocation.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeveloperMode
 import androidx.compose.material3.AlertDialog
@@ -53,7 +58,12 @@ fun DeveloperOptionsDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Text(
                     text = "Android requires you to intentionally allow GPS emulation in Developer options before any app can provide mock coordinates.",
                     style = MaterialTheme.typography.bodyMedium
@@ -107,23 +117,35 @@ fun DeveloperOptionsDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onOpenSettings) {
+            Button(
+                onClick = onOpenSettings,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+            ) {
                 Text(
                     text = if (devOptionsDisabled) {
                         "Open About Phone"
                     } else {
                         "Open Developer Options"
-                    }
+                    },
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onRecheck) {
-                    Text("Re-check")
+                TextButton(
+                    onClick = onRecheck,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Text("Re-check", maxLines = 1, softWrap = false)
                 }
-                TextButton(onClick = onDismiss) {
-                    Text("Close")
+                TextButton(
+                    onClick = onDismiss,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Text("Close", maxLines = 1, softWrap = false)
                 }
             }
         }

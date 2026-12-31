@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -156,12 +158,16 @@ fun SettingsSheet(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 CoordinateFormat.entries.forEach { fmt ->
                     FilterChip(
                         selected = coordFormatId == fmt.id,
                         onClick = { coordFormatId = fmt.id },
-                        label = { Text(fmt.displayName) }
+                        label = { Text(fmt.displayName, maxLines = 1, softWrap = false) }
                     )
                 }
             }
@@ -178,6 +184,7 @@ fun SettingsSheet(
                     onDismiss()
                     onOpenOfflineMaps()
                 },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
@@ -186,7 +193,12 @@ fun SettingsSheet(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Manage Offline Street Maps")
+                Text(
+                    text = "Manage Offline Street Maps",
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Row(
@@ -198,30 +210,32 @@ fun SettingsSheet(
                         onDismiss()
                         onExportBackupZip()
                     },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Backup,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Backup .ZIP")
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Backup ZIP", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
                 OutlinedButton(
                     onClick = {
                         onDismiss()
                         onRestoreBackupZip()
                     },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Restore,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Restore .ZIP")
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Restore ZIP", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -353,13 +367,15 @@ fun SettingsSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 OutlinedButton(
                     onClick = { onTestPhotonUrl(photonUrl) },
-                    enabled = photonUrlValid && !isTestingPhoton
+                    enabled = photonUrlValid && !isTestingPhoton,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     if (isTestingPhoton) {
                         CircularProgressIndicator(
@@ -368,13 +384,14 @@ fun SettingsSheet(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                     }
-                    Text("Test Server")
+                    Text("Test Server", maxLines = 1, softWrap = false)
                 }
 
                 TextButton(
-                    onClick = { photonUrl = MockConfig.DEFAULT_PHOTON_BASE_URL }
+                    onClick = { photonUrl = MockConfig.DEFAULT_PHOTON_BASE_URL },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                 ) {
-                    Text("Reset Default")
+                    Text("Reset Default", maxLines = 1, softWrap = false)
                 }
             }
 
@@ -398,15 +415,16 @@ fun SettingsSheet(
                         onDismiss()
                         onOpenDeveloperGuide()
                     },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeveloperMode,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Dev Setup")
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Dev Setup", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
 
                 OutlinedButton(
@@ -414,15 +432,16 @@ fun SettingsSheet(
                         onDismiss()
                         onOpenLicenses()
                     },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Gavel,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Licenses")
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Licenses", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -433,6 +452,7 @@ fun SettingsSheet(
                     } catch (_: Exception) {
                     }
                 },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
                 Icon(
@@ -440,8 +460,13 @@ fun SettingsSheet(
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Privacy Policy (Zero Tracking · 100% FOSS)")
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = "Privacy Policy (Zero Tracking)",
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Spacer(modifier = Modifier.height(2.dp))

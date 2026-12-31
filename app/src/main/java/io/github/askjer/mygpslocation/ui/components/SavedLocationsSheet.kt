@@ -25,7 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,8 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.askjer.mygpslocation.export.HtmlReportExporter
@@ -68,6 +70,7 @@ fun SavedLocationsSheet(
     onDismiss: () -> Unit
 ) {
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
+    val isNarrow = LocalConfiguration.current.screenWidthDp < 380
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -81,29 +84,54 @@ fun SavedLocationsSheet(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
             )
 
-            PrimaryScrollableTabRow(
-                selectedTabIndex = selectedTab,
-                edgePadding = 12.dp
-            ) {
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Tags (${locationTags.size})") }
+                    text = {
+                        Text(
+                            text = if (isNarrow) "Tags\n(${locationTags.size})" else "Tags (${locationTags.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                    }
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Tracks (${trackingLogs.size})") }
+                    text = {
+                        Text(
+                            text = if (isNarrow) "Tracks\n(${trackingLogs.size})" else "Tracks (${trackingLogs.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                    }
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = { Text("Favorites (${favorites.size})") }
+                    text = {
+                        Text(
+                            text = if (isNarrow) "Saved\n(${favorites.size})" else "Favorites (${favorites.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                    }
                 )
                 Tab(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
-                    text = { Text("Recent (${recents.size})") }
+                    text = {
+                        Text(
+                            text = if (isNarrow) "Recent\n(${recents.size})" else "Recent (${recents.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                    }
                 )
             }
 

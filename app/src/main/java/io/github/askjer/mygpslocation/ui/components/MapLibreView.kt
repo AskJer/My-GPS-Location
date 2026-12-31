@@ -2,6 +2,7 @@ package io.github.askjer.mygpslocation.ui.components
 
 import android.graphics.Color as AndroidColor
 import android.graphics.RectF
+import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -110,6 +111,29 @@ fun MapLibreView(
     onTagPinTapped: (tagId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.N_MR1) {
+        val isDarkStyle = styleUri.endsWith("/dark") || styleUri.endsWith("/fiord")
+        LegacyRasterMapView(
+            isDarkStyle = isDarkStyle,
+            cameraMoveEvent = cameraMoveEvent,
+            realDeviceLocation = realDeviceLocation,
+            activeMockLocation = activeMockLocation,
+            loadedGpxRoute = loadedGpxRoute,
+            liveTrackingPoints = liveTrackingPoints,
+            savedTrackOverlayPoints = savedTrackOverlayPoints,
+            drawnRoutePoints = drawnRoutePoints,
+            taggedLocations = taggedLocations,
+            isDrawingRoute = isDrawingRoute,
+            isMocking = isMocking,
+            showCenterPin = showCenterPin,
+            onCameraSettled = onCameraSettled,
+            onMapTapped = onMapTapped,
+            onTagPinTapped = onTagPinTapped,
+            modifier = modifier
+        )
+        return
+    }
+
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -136,31 +160,78 @@ fun MapLibreView(
     var lastMoveReasonWasGesture by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, mapView) {
+        var started = false
+        var resumed = false
+        var destroyed = false
+
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                Lifecycle.Event.ON_START -> {
+                    if (!started && !destroyed) {
+                        started = true
+                        mapView.onStart()
+                    }
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    if (!resumed && !destroyed) {
+                        if (!started) {
+                            started = true
+                            mapView.onStart()
+                        }
+                        resumed = true
+                        mapView.onResume()
+                    }
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    if (resumed && !destroyed) {
+                        resumed = false
+                        mapView.onPause()
+                    }
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    if (started && !destroyed) {
+                        if (resumed) {
+                            resumed = false
+                            mapView.onPause()
+                        }
+                        started = false
+                        mapView.onStop()
+                    }
+                }
+                Lifecycle.Event.ON_DESTROY -> {
+                    if (!destroyed) {
+                        if (resumed) {
+                            resumed = false
+                            mapView.onPause()
+                        }
+                        if (started) {
+                            started = false
+                            mapView.onStop()
+                        }
+                        destroyed = true
+                        mapView.onDestroy()
+                    }
+                }
                 else -> Unit
             }
         }
+        // addObserver synchronously dispatches catch-up events (ON_START / ON_RESUME) for active owners.
         lifecycleOwner.lifecycle.addObserver(observer)
-
-        val currentState = lifecycleOwner.lifecycle.currentState
-        if (currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            mapView.onStart()
-        }
-        if (currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            mapView.onResume()
-        }
 
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onPause()
-            mapView.onStop()
-            mapView.onDestroy()
+            if (!destroyed) {
+                if (resumed) {
+                    resumed = false
+                    mapView.onPause()
+                }
+                if (started) {
+                    started = false
+                    mapView.onStop()
+                }
+                destroyed = true
+                mapView.onDestroy()
+            }
         }
     }
 

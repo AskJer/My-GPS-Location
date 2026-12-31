@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
@@ -112,6 +114,9 @@ fun MainScreen(
     val isTracking = state.trackingState.isTracking
     val isTrackPaused = state.trackingState.isPaused
     val overlayLog = state.savedTrackOverlayLog
+    val configuration = LocalConfiguration.current
+    val isCompactHeight = configuration.screenHeightDp < 640
+    val isNarrowWidth = configuration.screenWidthDp < 360
 
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
@@ -141,262 +146,276 @@ fun MainScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Top overlay: Photon search bar + live GPS tracking HUD + Draw Route HUD + Overlay chip
+            // Non-overlapping vertical overlay: Top Search/HUD -> Flexible Map Controls -> Bottom Card
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 8.dp),
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .navigationBarsPadding()
+                    .padding(
+                        horizontal = if (isNarrowWidth) 10.dp else 14.dp,
+                        vertical = if (isCompactHeight) 8.dp else 10.dp
+                    )
             ) {
-                SearchBarOverlay(
-                    query = state.searchQuery,
-                    results = state.searchResults,
-                    isSearching = state.isSearching,
-                    searchError = state.searchError,
-                    onQueryChange = viewModel::onSearchQueryChanged,
-                    onSubmitSearch = viewModel::onSubmitSearch,
-                    onClearQuery = viewModel::clearSearch,
-                    onSelectResult = viewModel::onSearchResultSelected,
-                    onOpenSettings = { viewModel.setShowSettingsSheet(true) }
-                )
+                // Top section: Photon search bar + live HUD banners
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SearchBarOverlay(
+                        query = state.searchQuery,
+                        results = state.searchResults,
+                        isSearching = state.isSearching,
+                        searchError = state.searchError,
+                        onQueryChange = viewModel::onSearchQueryChanged,
+                        onSubmitSearch = viewModel::onSubmitSearch,
+                        onClearQuery = viewModel::clearSearch,
+                        onSelectResult = viewModel::onSearchResultSelected,
+                        onOpenSettings = { viewModel.setShowSettingsSheet(true) }
+                    )
 
-                if (isTracking) {
-                    val hudColor = if (isTrackPaused) Color(0xFFD97706) else Color(0xFFD94E2A)
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = hudColor,
-                        shadowElevation = 6.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = if (isTrackPaused) Icons.Outlined.Pause else Icons.Filled.FiberManualRecord,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                val wpSuffix = if (state.trackingState.waypoints.isNotEmpty()) {
-                                    " · ${state.trackingState.waypoints.size} wp"
-                                } else {
-                                    ""
-                                }
-                                Text(
-                                    text = "${if (isTrackPaused) "PAUSED" else "REC"} · ${GeoMovementMath.formatDistance(state.trackingState.totalDistanceMeters)} · ${state.trackingState.points.size} pts$wpSuffix",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = viewModel::toggleTrackPauseResume,
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isTrackPaused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
-                                        contentDescription = if (isTrackPaused) "Resume tracking" else "Pause tracking",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = viewModel::openLiveTrackWaypointDialog,
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.AddLocationAlt,
-                                        contentDescription = "Add track waypoint with photo",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = viewModel::toggleGpsTracking,
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Stop,
-                                        contentDescription = "Stop GPS tracking",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (state.isDrawingRoute) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 6.dp,
-                        tonalElevation = 4.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    if (isTracking) {
+                        val hudColor = if (isTrackPaused) Color(0xFFD97706) else Color(0xFFD94E2A)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = hudColor,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Draw Custom Route",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isTrackPaused) Icons.Outlined.Pause else Icons.Filled.FiberManualRecord,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
                                     )
+                                    val wpSuffix = if (state.trackingState.waypoints.isNotEmpty()) {
+                                        " · ${state.trackingState.waypoints.size} wp"
+                                    } else {
+                                        ""
+                                    }
                                     Text(
-                                        text = if (state.drawnRoutePoints.isEmpty()) {
-                                            "Tap on the street map to add waypoints"
-                                        } else {
-                                            "${state.drawnRoutePoints.size} pts · ${GeoMovementMath.formatDistance(state.drawnRouteDistanceMeters)}"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = "${if (isTrackPaused) "PAUSED" else "REC"} · ${GeoMovementMath.formatDistance(state.trackingState.totalDistanceMeters)} · ${state.trackingState.points.size} pts$wpSuffix",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
+
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = viewModel::toggleTrackPauseResume,
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isTrackPaused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                                            contentDescription = if (isTrackPaused) "Resume tracking" else "Pause tracking",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = viewModel::openLiveTrackWaypointDialog,
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.AddLocationAlt,
+                                            contentDescription = "Add track waypoint with photo",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = viewModel::toggleGpsTracking,
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Stop,
+                                            contentDescription = "Stop GPS tracking",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (state.isDrawingRoute) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            shadowElevation = 6.dp,
+                            tonalElevation = 4.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Draw Custom Route",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (state.drawnRoutePoints.isEmpty()) {
+                                                "Tap on the street map to add waypoints"
+                                            } else {
+                                                "${state.drawnRoutePoints.size} pts · ${GeoMovementMath.formatDistance(state.drawnRouteDistanceMeters)}"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = viewModel::cancelDrawRouteMode,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Cancel drawing"
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    TextButton(
+                                        onClick = viewModel::undoDrawnRoutePoint,
+                                        enabled = state.drawnRoutePoints.isNotEmpty() && !state.isSnappingRoads,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.Undo,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text("Undo", maxLines = 1, softWrap = false)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = viewModel::snapDrawnRouteToRoads,
+                                        enabled = state.drawnRoutePoints.size >= 2 && !state.isSnappingRoads,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        if (state.isSnappingRoads) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(5.dp))
+                                        }
+                                        Text(
+                                            text = "Snap Roads",
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    Button(
+                                        onClick = viewModel::finishDrawRoute,
+                                        enabled = state.drawnRoutePoints.size >= 2 && !state.isSnappingRoads,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text("Done", maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (overlayLog != null) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF5E35B1),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Layers,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Track: ${overlayLog.title}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.clickable {
+                                        viewModel.openTrackingLogDetail(overlayLog)
+                                    }
+                                )
                                 IconButton(
-                                    onClick = viewModel::cancelDrawRouteMode,
-                                    modifier = Modifier.size(32.dp)
+                                    onClick = viewModel::clearSavedTrackOverlay,
+                                    modifier = Modifier.size(26.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Cancel drawing"
+                                        contentDescription = "Hide track overlay",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(15.dp)
                                     )
-                                }
-                            }
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                TextButton(
-                                    onClick = viewModel::undoDrawnRoutePoint,
-                                    enabled = state.drawnRoutePoints.isNotEmpty() && !state.isSnappingRoads
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.Undo,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Undo")
-                                }
-
-                                OutlinedButton(
-                                    onClick = viewModel::snapDrawnRouteToRoads,
-                                    enabled = state.drawnRoutePoints.size >= 2 && !state.isSnappingRoads,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    if (state.isSnappingRoads) {
-                                        CircularProgressIndicator(
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                    }
-                                    Text("Snap Roads")
-                                }
-
-                                Button(
-                                    onClick = viewModel::finishDrawRoute,
-                                    enabled = state.drawnRoutePoints.size >= 2 && !state.isSnappingRoads
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Done")
                                 }
                             }
                         }
                     }
                 }
 
-                if (overlayLog != null) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF5E35B1),
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Layers,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Track: ${overlayLog.title}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clickable {
-                                    viewModel.openTrackingLogDetail(overlayLog)
-                                }
-                            )
-                            IconButton(
-                                onClick = viewModel::clearSavedTrackOverlay,
-                                modifier = Modifier.size(26.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Hide track overlay",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Bottom overlay: Left Tag/Track pills (or Joystick) + OSM attribution + Right FABs + GPS control card
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
-                    modifier = Modifier.fillMaxWidth()
+                // Middle flexible map area: Left Track/Tag pills (or Joystick) + OSM attribution | Right FABs
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
                 ) {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.Start
+                        verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 8.dp),
+                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier.align(Alignment.BottomStart)
                     ) {
                         if (state.isJoystickVisible) {
                             JoystickOverlay(
@@ -431,19 +450,24 @@ fun MainScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                    modifier = Modifier.padding(
+                                        horizontal = if (isNarrowWidth) 10.dp else 12.dp,
+                                        vertical = if (isCompactHeight) 7.dp else 9.dp
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = if (isTracking) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
                                         contentDescription = null,
                                         tint = if (isTracking) Color.White else Color(0xFFD94E2A),
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = if (isTracking) "Stop Track" else "Track GPS",
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -457,19 +481,24 @@ fun MainScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                    modifier = Modifier.padding(
+                                        horizontal = if (isNarrowWidth) 10.dp else 12.dp,
+                                        vertical = if (isCompactHeight) 7.dp else 9.dp
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.AddLocationAlt,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(17.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = "Tag Location",
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -488,16 +517,16 @@ fun MainScreen(
                                 text = "© OpenStreetMap · OpenFreeMap",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
 
-                    // Right-side map quick action FABs
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalAlignment = Alignment.End
-                    ) {
+                    // Right-side map quick action FABs:
+                    // On short screens (< 640dp), arrange in a compact 2x2 grid so they never collide with the search bar.
+                    val routeFab: @Composable () -> Unit = {
                         SmallFloatingActionButton(
                             onClick = { viewModel.setShowGpxSheet(true) },
                             containerColor = if (isGpxPlaying || state.loadedGpxRoute != null || state.isDrawingRoute) {
@@ -516,7 +545,9 @@ fun MainScreen(
                                 contentDescription = "GPX route playback and route drawing"
                             )
                         }
+                    }
 
+                    val joystickFab: @Composable () -> Unit = {
                         SmallFloatingActionButton(
                             onClick = {
                                 if (!state.hasLocationPermission && !state.mockState.isMocking) {
@@ -545,7 +576,9 @@ fun MainScreen(
                                 contentDescription = "Virtual GPS joystick"
                             )
                         }
+                    }
 
+                    val libraryFab: @Composable () -> Unit = {
                         SmallFloatingActionButton(
                             onClick = { viewModel.openLibrarySheet(initialTab = 0) },
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -556,7 +589,9 @@ fun MainScreen(
                                 contentDescription = "Location tags, tracking logs, favorites, and recents"
                             )
                         }
+                    }
 
+                    val myLocationFab: @Composable () -> Unit = {
                         SmallFloatingActionButton(
                             onClick = {
                                 if (!state.hasLocationPermission && !state.mockState.isMocking) {
@@ -597,8 +632,47 @@ fun MainScreen(
                             }
                         }
                     }
+
+                    if (isCompactHeight && !state.isJoystickVisible) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalAlignment = Alignment.End,
+                            modifier = Modifier.align(Alignment.BottomEnd)
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                routeFab()
+                                joystickFab()
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                libraryFab()
+                                myLocationFab()
+                            }
+                        }
+                    } else if (!state.isJoystickVisible || !isNarrowWidth) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 10.dp),
+                            horizontalAlignment = Alignment.End,
+                            modifier = Modifier.align(Alignment.BottomEnd)
+                        ) {
+                            routeFab()
+                            joystickFab()
+                            libraryFab()
+                            myLocationFab()
+                        }
+                    } else {
+                        // On narrow 320dp screens when joystick is open, keep only essential center & joystick FABs
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalAlignment = Alignment.End,
+                            modifier = Modifier.align(Alignment.BottomEnd)
+                        ) {
+                            joystickFab()
+                            myLocationFab()
+                        }
+                    }
                 }
 
+                // Bottom GPS Control Card
                 val currentDisplayPoint = state.mockState.activeTarget
                     .takeIf { isGpxPlaying || isJoystickMode }
                     ?: state.selectedPoint

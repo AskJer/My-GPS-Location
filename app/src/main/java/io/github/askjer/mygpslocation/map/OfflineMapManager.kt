@@ -1,6 +1,7 @@
 package io.github.askjer.mygpslocation.map
 
 import android.content.Context
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -87,6 +88,9 @@ object OfflineMapManager {
 
     suspend fun listRegions(context: Context): List<OfflineRegionSummary> =
         withContext(Dispatchers.Main.immediate) {
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.N_MR1) {
+                return@withContext emptyList()
+            }
             val manager = OfflineManager.getInstance(context.applicationContext)
             val regions = suspendCancellableCoroutine<Array<OfflineRegion>> { cont ->
                 manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
@@ -128,6 +132,10 @@ object OfflineMapManager {
         onComplete: () -> Unit,
         onError: (String) -> Unit
     ) {
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.N_MR1) {
+            onError("Offline vector packs require Android 8.0 or newer; Android 7 automatically caches viewed street tiles.")
+            return
+        }
         val estimated = estimateTileCount(bounds, minZoom, maxZoom)
         if (estimated > OPENFREEMAP_MAX_TILES_PER_DOWNLOAD) {
             onError(
@@ -185,6 +193,9 @@ object OfflineMapManager {
 
     suspend fun deleteRegion(context: Context, regionId: Long): Boolean =
         withContext(Dispatchers.Main.immediate) {
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.N_MR1) {
+                return@withContext false
+            }
             val manager = OfflineManager.getInstance(context.applicationContext)
             val regions = suspendCancellableCoroutine<Array<OfflineRegion>> { cont ->
                 manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {

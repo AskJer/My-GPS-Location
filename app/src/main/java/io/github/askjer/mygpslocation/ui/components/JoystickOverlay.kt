@@ -5,10 +5,14 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -42,6 +46,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JoystickOverlay(
     speedMps: Float,
@@ -61,8 +66,9 @@ fun JoystickOverlay(
         }
     }
 
-    val padSizeDp = 128.dp
-    val maxRadiusPx = with(LocalDensity.current) { 44.dp.toPx() }
+    val isNarrowScreen = LocalConfiguration.current.screenWidthDp < 360
+    val padSizeDp = if (isNarrowScreen) 104.dp else 128.dp
+    val maxRadiusPx = with(LocalDensity.current) { (if (isNarrowScreen) 34.dp else 44.dp).toPx() }
     var knobOffset by remember { mutableStateOf(Offset.Zero) }
 
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -75,7 +81,7 @@ fun JoystickOverlay(
         shadowElevation = 8.dp,
         tonalElevation = 4.dp,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        modifier = modifier
+        modifier = modifier.widthIn(max = if (isNarrowScreen) 232.dp else 296.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -256,7 +262,10 @@ fun JoystickOverlay(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 MovementSpeedPreset.entries.forEach { preset ->
                     FilterChip(
                         selected = abs(speedMps - preset.speedMps) < 0.25f,
@@ -264,7 +273,9 @@ fun JoystickOverlay(
                         label = {
                             Text(
                                 text = preset.label,
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     )

@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
     private var pendingAfterNotificationAction: (() -> Unit)? = null
     private var pendingCameraFile: File? = null
     private var pendingCameraUri: Uri? = null
+    private var lastAppliedDarkStatusBar: Boolean? = null
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -197,6 +198,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyStatusBarStyle(isDarkMap: Boolean) {
+        if (lastAppliedDarkStatusBar == isDarkMap) return
+        lastAppliedDarkStatusBar = isDarkMap
         val barStyle = if (isDarkMap) {
             SystemBarStyle.dark(Color.TRANSPARENT)
         } else {

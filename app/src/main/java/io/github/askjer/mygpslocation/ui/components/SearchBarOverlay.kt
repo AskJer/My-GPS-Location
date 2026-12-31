@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +53,7 @@ fun SearchBarOverlay(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -101,6 +103,7 @@ fun SearchBarOverlay(
                                     onClick = {
                                         onClearQuery()
                                         focusManager.clearFocus()
+                                        keyboardController?.hide()
                                     }
                                 ) {
                                     Icon(
@@ -122,6 +125,7 @@ fun SearchBarOverlay(
                         onSearch = {
                             onSubmitSearch()
                             focusManager.clearFocus()
+                            keyboardController?.hide()
                         }
                     ),
                     colors = TextFieldDefaults.colors(
@@ -166,6 +170,7 @@ fun SearchBarOverlay(
                                     .fillMaxWidth()
                                     .clickable {
                                         focusManager.clearFocus()
+                                        keyboardController?.hide()
                                         onSelectResult(result)
                                     }
                                     .padding(horizontal = 14.dp, vertical = 11.dp)

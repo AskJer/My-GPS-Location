@@ -3,6 +3,7 @@ package io.github.askjer.mygpslocation.ui.components
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -90,6 +91,39 @@ fun EmbeddedLocationMapPreview(
     onZoomChangedByUser: ((Double) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.N_MR1) {
+        val isDarkStyle = styleUri.endsWith("/dark") || styleUri.endsWith("/fiord")
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            LegacyEmbeddedLocationPreview(
+                point = point,
+                zoomLevel = zoomLevel,
+                isDarkStyle = isDarkStyle,
+                allowUserZoom = allowUserZoom,
+                onZoomChangedByUser = onZoomChangedByUser,
+                modifier = Modifier.fillMaxSize()
+            )
+            Icon(
+                imageVector = Icons.Filled.LocationOn,
+                contentDescription = "Tagged location pin",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(38.dp)
+                    .padding(bottom = 12.dp)
+            )
+            PreviewAttributionPill(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+            )
+        }
+        return
+    }
+
     val context = LocalContext.current
     val currentOnZoomChanged by rememberUpdatedState(onZoomChangedByUser)
 
@@ -202,6 +236,28 @@ fun EmbeddedTrackMapPreview(
     styleUri: String,
     modifier: Modifier = Modifier
 ) {
+    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.N_MR1) {
+        val isDarkStyle = styleUri.endsWith("/dark") || styleUri.endsWith("/fiord")
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            LegacyEmbeddedTrackPreview(
+                points = points,
+                waypoints = waypoints,
+                isDarkStyle = isDarkStyle,
+                modifier = Modifier.fillMaxSize()
+            )
+            PreviewAttributionPill(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+            )
+        }
+        return
+    }
+
     val context = LocalContext.current
     val mapView = remember {
         val options = MapLibreMapOptions.createFromAttributes(context)
